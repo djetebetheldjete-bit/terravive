@@ -123,7 +123,7 @@
       s.appendChild(h("div", "m-acct", '<span class="m-av">' + svg("user").replace("<svg", '<svg style="width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.8"') + '</span><div><b>Visiteur</b><small>Connectez-vous pour enregistrer vos plans</small></div>'));
     }
     var row = h("div", "m-row");
-    var sel = h("select", "", '<option value="nature">Thème · Nature</option><option value="clair">Thème · Clair</option><option value="sombre">Thème · Sombre</option><option value="terre">Thème · Terre</option>');
+    var sel = h("select", "", '<option value="nature">Thème · Nature</option><option value="clair">Thème · Clair</option><option value="sombre">Thème · Sombre</option><option value="terre">Thème · Terre</option><option value="matcha">Thème · Matcha</option>');
     sel.setAttribute("aria-label", "Thème"); sel.value = theme();
     sel.addEventListener("change", function () { applyTheme(sel.value); });
     row.appendChild(sel);

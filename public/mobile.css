@@ -23,8 +23,8 @@
 
 /* ---------- 1. Variables & garde-fous ---------- */
 @media (max-width: 860px) {
-  :root { --m-bar: 64px; --m-top: 54px; --m-r: 16px; --m-ease: cubic-bezier(.2,.8,.2,1); }
-  body.m-on { padding-bottom: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px) + 12px); -webkit-tap-highlight-color: transparent; }
+  :root { --m-bar: 68px; --m-top: 54px; --m-r: 16px; --m-ease: cubic-bezier(.2,.8,.2,1); }
+  body.m-on { padding-bottom: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px) + 34px); -webkit-tap-highlight-color: transparent; }
   body.m-on.m-nobar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
   body.m-on.m-cta-on { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -54,27 +54,28 @@
 /* ---------- 3. Barre de navigation basse (zone du pouce) ---------- */
 .m-nav, .m-sheet, .m-backdrop, .m-cta { display: none; }
 @media (max-width: 860px) {
+  /* Dock flottant : barre détachée des bords, coins arrondis, ombre douce. */
   body.m-on .m-nav {
-    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
-    height: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px)); padding: 6px 6px env(safe-area-inset-bottom, 0px);
+    display: flex; position: fixed; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 900;
+    height: var(--m-bar); padding: 6px; border-radius: 26px;
     background: color-mix(in srgb, var(--surface, #fff) 94%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
-    border-top: 1px solid var(--line, #ddd); box-shadow: 0 -8px 24px rgba(0,0,0,.06);
+    border: 1px solid var(--line, #ddd); box-shadow: 0 18px 40px rgba(15,61,34,.20), 0 2px 6px rgba(15,61,34,.08);
     transition: transform .3s var(--m-ease);
   }
-  body.m-on.m-hide-nav .m-nav, body.m-on.m-kb .m-nav { transform: translateY(110%); }
+  body.m-on.m-hide-nav .m-nav, body.m-on.m-kb .m-nav { transform: translateY(calc(100% + 40px)); }
   .m-item {
     flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     background: none; border: 0; padding: 4px 2px; color: var(--soft, #667); cursor: pointer; text-decoration: none; position: relative;
-    font: 600 11px/1.1 "Segoe UI", system-ui, Arial, sans-serif; letter-spacing: .01em; -webkit-user-select: none; user-select: none;
+    font: 650 11px/1.1 "Jakarta", "Segoe UI", system-ui, Arial, sans-serif; letter-spacing: .01em; -webkit-user-select: none; user-select: none;
     transition: color .2s, transform .15s;
   }
-  .m-item .m-ic { position: relative; width: 56px; height: 30px; display: grid; place-items: center; border-radius: 15px; transition: background .25s var(--m-ease); }
-  .m-item .m-ic::before { content: ""; position: absolute; inset: 0; border-radius: 15px; background: var(--leaf, #2e7d46); opacity: 0; transform: scaleX(.4); transition: opacity .25s, transform .3s var(--m-ease); }
+  .m-item .m-ic { position: relative; width: 60px; height: 32px; display: grid; place-items: center; border-radius: 16px; transition: background .25s var(--m-ease); }
+  .m-item .m-ic::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: var(--leaf, #2e7d46); opacity: 0; transform: scaleX(.4); transition: opacity .25s, transform .3s var(--m-ease); }
   .m-item svg { position: relative; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .m-item span.m-lb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .m-item:active { transform: scale(.92); }
   .m-item[aria-current="page"] { color: var(--deep, var(--ink)); }
-  .m-item[aria-current="page"] .m-ic::before { opacity: .16; transform: scaleX(1); }
+  .m-item[aria-current="page"] .m-ic::before { opacity: .14; transform: scaleX(1); }
   .m-item[aria-current="page"] svg { stroke-width: 2.2; color: var(--leaf, #2e7d46); }
   .m-item:focus-visible { outline: 3px solid var(--leaf, #2e7d46); outline-offset: -3px; border-radius: 14px; }
   .m-badge { position: absolute; top: 2px; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--bad, #c0392b); color: #fff; font-size: 10px; line-height: 16px; text-align: center; }
@@ -237,8 +238,8 @@
 
 /* ---------- 13. Boutons flottants de pwa.js : au-dessus de la barre ---------- */
 @media (max-width: 860px) {
-  body.m-on #trv-install { bottom: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px) + 12px) !important; right: 12px !important; }
-  body.m-on #trv-offline { bottom: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px) + 12px) !important; }
+  body.m-on #trv-install { bottom: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px) + 26px) !important; right: 12px !important; }
+  body.m-on #trv-offline { bottom: calc(var(--m-bar) + env(safe-area-inset-bottom, 0px) + 26px) !important; }
 }
 
 /* ---------- 14. Entrée douce des blocs (vivant, sans gêner) ---------- */

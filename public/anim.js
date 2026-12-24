@@ -195,7 +195,7 @@
         var cs = getComputedStyle(n);
         if (cs.position !== "fixed" || cs.display === "none") return;
         var r = n.getBoundingClientRect();
-        if (r.bottom >= window.innerHeight - 2 && r.width > window.innerWidth * 0.6) pad = Math.max(pad, (window.innerHeight - r.top) + 14);
+        if (r.bottom >= window.innerHeight - 48 && r.width > window.innerWidth * 0.6) pad = Math.max(pad, (window.innerHeight - r.top) + 14);
       });
       wrap.style.bottom = pad + "px";
     }

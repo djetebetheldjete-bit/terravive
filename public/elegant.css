@@ -41,3 +41,14 @@ button,input,select,textarea{ font-family:inherit; }
 :is(html:not([data-theme]),html[data-theme="nature"]) aside.sidebar .nav:hover{ background:rgba(255,255,255,.07); transform:translateX(2px); }
 :is(html:not([data-theme]),html[data-theme="nature"]) aside.sidebar .nav.active{ background:linear-gradient(90deg,rgba(231,178,74,.22),rgba(255,255,255,.06)); color:#fff; box-shadow:inset 0 0 0 1px rgba(231,178,74,.35); }
 :is(html:not([data-theme]),html[data-theme="nature"]) aside.sidebar .nav.active svg{ color:var(--gold); }
+
+/* Thème « Matcha » : vert olive et crème, doux et calme. */
+:root[data-theme="matcha"]{
+  --leaf:#55613F; --deep:#3B4430; --deeper:#2C3324; --sun:#B08A4E; --gold:#C9A86A;
+  --line:#E2D9C6; --bg:#EFE8DA; --surface:#FAF6EE; --surface2:#F3ECDF; --panel:#FAF6EE;
+  --ink:#2B3022; --soft:#5E6352; --faint:#8C8E7E; --chart:#6E7D4F; --chart2:#B08A4E;
+  --sidebar:#3B4430; --sidebar-ink:#E9E3D2; --sidebar-active:#F6F1E6; --sidebar-active-ink:#3B4430;
+  --sky:#4A5536; --sky2:#5A6644; --land:#E9E1CF; --grid:#DCD2BC; --shadow:0 8px 28px rgba(59,68,48,.12);
+}
+:root[data-theme="matcha"] body{ background:var(--bg); }
+:root[data-theme="matcha"] .menu a:hover{ background:rgba(0,0,0,.05); }
