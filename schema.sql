@@ -428,3 +428,25 @@ alter table trv_field_log add column if not exists amount_fcfa numeric;
 alter table trv_sat_obs enable row level security;
 alter table trv_climate_cache enable row level security;
 alter table trv_parcel_fiche enable row level security;
+
+-- v9.4 — Réglages persistants (ex. source d'images satellite préférée : planet | sentinel2)
+create table if not exists trv_settings (
+  key text primary key,
+  value text,
+  updated_at timestamptz default now()
+);
+alter table trv_settings enable row level security;
+
+-- v9.4 — Avis des utilisateurs (questionnaire après quelques jours d'utilisation)
+create table if not exists trv_feedback (
+  id text primary key,
+  user_id text,
+  ease text,          -- facile | moyen | difficile
+  useful integer,     -- 1 à 5
+  price text,         -- gratuit | moins_1000 | 1000_3000 | plus_3000 (FCFA par mois)
+  comment text,
+  page text,
+  created_at timestamptz default now()
+);
+create index if not exists trv_feedback_idx on trv_feedback (user_id, created_at desc);
+alter table trv_feedback enable row level security;

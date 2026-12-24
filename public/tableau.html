@@ -323,6 +323,7 @@ html.simple .adv{display:none!important}
 <script src="/residus.js"></script>
 <script src="/voice.js"></script>
 <script src="/retour.js"></script>
+<script src="/avis.js" defer></script>
   <link rel="stylesheet" href="/anim.css">
   <script src="/anim.js" defer></script>
   <link rel="stylesheet" href="/help.css">
@@ -451,6 +452,7 @@ html.simple .adv{display:none!important}
                 <option value="Tomate"></option><option value="Concombre"></option><option value="Piment"></option><option value="Poivron"></option><option value="Laitue"></option><option value="Chou"></option><option value="Carotte"></option><option value="Oignon"></option><option value="Aubergine"></option><option value="Gombo"></option><option value="Épinard"></option><option value="Courgette"></option><option value="Pastèque"></option><option value="Melon"></option><option value="Haricot vert"></option><option value="Arachide"></option><option value="Niébé"></option><option value="Soja"></option><option value="Sésame"></option><option value="Maïs"></option><option value="Maïs doux"></option><option value="Riz"></option><option value="Sorgho"></option><option value="Mil"></option><option value="Manioc"></option><option value="Igname"></option><option value="Patate douce"></option><option value="Pomme de terre"></option><option value="Taro"></option><option value="Gingembre"></option><option value="Coton"></option><option value="Canne à sucre"></option><option value="Banane plantain"></option><option value="Ananas"></option><option value="Cacao"></option><option value="Café"></option><option value="Palmier à huile"></option><option value="Hévéa"></option><option value="Anacarde"></option><option value="Mangue"></option><option value="Papaye"></option><option value="Agrumes"></option>
               </datalist>
               <button class="btn primary" id="btnNdvi" type="button" title="Indice de végétation mesuré par satellite (NDVI)">Santé des plantes</button>
+              <button class="btn" id="btnImg" type="button" title="Image satellite la plus nette disponible (Planet ~3,7 m, ou Sentinel-2 ~10 m en secours)">Image nette</button>
               <button class="btn" id="btnEau" type="button">Besoin en eau</button>
               <button class="btn" id="btnPlant" type="button">Quoi planter&nbsp;?</button>
             </div>
@@ -1704,7 +1706,7 @@ html.simple .adv{display:none!important}
   }
 
   // --- Appels au moteur satellite Vertea ---
-  function vSetBusy(on, msg){ $("vStatus").textContent=msg||""; ["btnNdvi","btnEau","btnPlant"].forEach(id=>{ const b=$(id); if(b) b.disabled=!!on; }); }
+  function vSetBusy(on, msg){ $("vStatus").textContent=msg||""; ["btnNdvi","btnImg","btnEau","btnPlant"].forEach(id=>{ const b=$(id); if(b) b.disabled=!!on; }); }
   async function vFetch(path, body){
     // parcelle enregistrée affichée : le serveur garde l'observation dans son historique
     const b = Object.assign({}, body, activeParcelId ? { parcel_id: activeParcelId } : {});
@@ -1714,12 +1716,33 @@ html.simple .adv{display:none!important}
     return j;
   }
   function alertClass(f, m){ if((f||0)>=25) return "bad"; if((f||0)+(m||0)>=50) return "warn"; return "ok"; }
+  // --- Image satellite nette : Planet (~3,7 m) ou Sentinel-2 (~10 m), avec bascule automatique ---
+  function showSatImage(d){
+    if(ndviLayer) MAP.removeLayer(ndviLayer);
+    if(d.tile_url){ ndviLayer=L.tileLayer(d.tile_url,{opacity:1, maxZoom:19, maxNativeZoom:d.source==="planet"?17:18}); ndviLayer.addTo(MAP); }
+  }
+  async function runImg(){
+    if(!zoneActive){ $("vStatus").textContent="Dessinez d'abord votre parcelle."; return; }
+    vSetBusy(true, "Recherche de l'image satellite la plus récente…");
+    try{
+      const b = Object.assign({}, zoneActive, activeParcelId ? { parcel_id: activeParcelId } : {});
+      const r = await fetch("/api/sat/image", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(b) });
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok){ vSetBusy(false, "Erreur : "+(d.error||"image indisponible.")); return; }
+      showSatImage(d);
+      let t = "Image "+esc(d.label||d.source)+(d.date?" du "+esc(d.date):"")+(typeof d.cloud_pct==="number"?" · nuages "+d.cloud_pct+" %":"")+".";
+      if(d.switched){ t += " <b>Source de secours utilisée</b> : "+esc((d.tried||[]).map(x=>x.reason).join(", ")||"la source habituelle ne répond pas")+"."; }
+      if(d.source==="sentinel2") t += " (Couleurs : santé des plantes, vert = vigoureux.)";
+      vSetBusy(false, ""); $("vStatus").innerHTML = t;
+    }catch(e){ vSetBusy(false, "Serveur injoignable."); }
+  }
   async function runNdvi(){
     if(!zoneActive){ $("vStatus").textContent="Dessinez d'abord votre parcelle."; return; }
     vSetBusy(true, "Le satellite regarde vos plantes… patientez 15 à 40 secondes.");
     try{
       const d = await vFetch("/ndvi", Object.assign({}, zoneActive, { date_debut: ymd(daysAgo(180)), date_fin: ymd(new Date()) }));
       if(d.erreur){ vSetBusy(false, "Erreur : "+d.erreur); return; }
+      if(d.bascule){ showSatImage(d); vSetBusy(false, d.message||"Image de secours affichée."); return; }
       // Mémorise pour l'indice de durabilité (pilier environnemental) et le bilan carbone.
       if(typeof d.ndvi_moyen==="number"){ window.lastNdvi = d.ndvi_moyen; }
       if(typeof d.surface_ha==="number"){ window.lastSurfaceHa = d.surface_ha; var _da=document.getElementById("durArea"); if(_da && !_da.value) _da.value = d.surface_ha; }
@@ -2049,6 +2072,7 @@ html.simple .adv{display:none!important}
   (function syncThemeSel(){ let t="nature"; try{ t=localStorage.getItem("trv-theme")||"nature"; }catch(e){} $("themeSel").value=t; })();
   { const b=$("btnSaveParcel"); if(b) b.addEventListener("click", saveParcelNow); }
   $("btnNdvi").addEventListener("click", runNdvi);
+  $("btnImg").addEventListener("click", runImg);
   $("btnEau").addEventListener("click", runIrrigation);
   $("btnPlant").addEventListener("click", runPlantation);
   $("gpsWx").addEventListener("click", ()=>gpsWeather(false));
