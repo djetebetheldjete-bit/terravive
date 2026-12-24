@@ -217,6 +217,7 @@
   async function load(keepSel){
     var r=await fetch("/api/dist"); var d={}; try{ d=await r.json(); }catch(e){}
     if(r.status===401){ $("lead").innerHTML='Connectez-vous pour voir la distribution. <a href="/app?login=1">Se connecter</a>'; return; }
+    if(r.status===402){ $("lead").textContent=d.error+" "; var pl=document.createElement("a"); pl.href="/abonnement"; pl.textContent="Voir les formules"; $("lead").appendChild(pl); Array.from(document.querySelector("main").children).forEach(function(x){ if(!x.contains($("lead")) && x.tagName!=="H1") x.style.display="none"; }); return; }
     if(!r.ok){ $("lead").textContent=d.error||"Accès impossible."; return; }
     D=d; by={ parcel:{}, site:{}, lot:{} };
     D.parcels.forEach(function(p){ by.parcel[p.id]=p; }); D.sites.forEach(function(s){ by.site[s.id]=s; }); D.lots.forEach(function(l){ by.lot[l.id]=l; });
