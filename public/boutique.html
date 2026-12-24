@@ -1,10 +1,48 @@
 <!doctype html>
 <html lang="fr" data-theme="nature">
 <head>
+<script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("trv-theme")||"nature");addEventListener("storage",function(e){if(e.key==="trv-theme")document.documentElement.setAttribute("data-theme",e.newValue||"nature");});}catch(e){}</script>
+
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Terravive — Boutique</title>
 <style>
 :root{--leaf:#176443;--deep:#123e2a;--sun:#C58A2A;--line:#dce6d9;--bg:#eef4ec;--surface:#fff;--surface2:#f5f8f4;--ink:#15251B;--soft:#53625a;--faint:#8a988e;--good:#2E8B6F;--bad:#c0392b;--shadow:0 8px 28px rgba(20,50,30,.08)}
+  :root[data-theme="clair"]{
+    --leaf:#2f855a; --deep:#276749; --sun:#b7791f; --line:#e6e9ec;
+    --bg:#f3f5f7; --surface:#ffffff; --surface2:#f7f9fb; --panel:#ffffff;
+    --ink:#1a2430; --soft:#5a6675; --faint:#95a0ae;
+    --chart:#2f855a; --chart2:#b7791f;
+    --sidebar:#ffffff; --sidebar-ink:#44515f; --sidebar-active:#eaf4ee; --sidebar-active-ink:#1f6b48;
+    --shadow:0 8px 28px rgba(30,40,60,.07);
+  }
+  :root[data-theme="sombre"]{
+    --leaf:#5bbf84; --deep:#8fd6a9; --sun:#e0b25a; --line:#223228;
+    --bg:#0e1712; --surface:#15241b; --surface2:#1a2c21; --panel:#15241b;
+    --ink:#e7f1ea; --soft:#a6b7ad; --faint:#7c8d83;
+    --chart:#5bbf84; --chart2:#e0b25a;
+    --sidebar:#0b130e; --sidebar-ink:#b7c8bd; --sidebar-active:#1d3326; --sidebar-active-ink:#eaf6ee;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  :root[data-theme="terre"]{
+    --leaf:#7a6a3a; --deep:#5c4a22; --sun:#c7892f; --line:#e6ddcb;
+    --bg:#f4efe3; --surface:#fffdf8; --surface2:#f7f1e5; --panel:#fffdf8;
+    --ink:#2a2416; --soft:#6b6150; --faint:#9a8f78;
+    --chart:#7a9a3a; --chart2:#c7892f;
+    --sidebar:#3a3016; --sidebar-ink:#e9dfc8; --sidebar-active:#fffaf0; --sidebar-active-ink:#4a3c18;
+    --shadow:0 8px 28px rgba(80,60,20,.1);
+  }
+  /* Sombre : pastilles et alertes lisibles sur fond foncé */
+  :root[data-theme="sombre"] :is(.badge.ok,.badge.validee,.badge.solde,.pill){ background:#1f3a2a; }
+  :root[data-theme="sombre"] :is(.badge.bas,.badge.partiel,.pill.demo){ background:#3a2f14; color:#e7c47a; }
+  :root[data-theme="sombre"] :is(.badge.rupture,.badge.annulee,.badge.impaye){ background:#3a1c1a; }
+  :root[data-theme="sombre"] .badge.brouillon{ background:#22302a; color:var(--soft); }
+  :root[data-theme="sombre"] :is(.alert,.notice){ background:#2c2513; border-color:#5a4a22; color:#e7c47a; }
+  :root[data-theme="sombre"] :is(.alert.err,.notice.err){ background:#3a1c1a; border-color:#6b2f2a; color:#f1a9a2; }
+  :root[data-theme="sombre"] .btn.danger{ background:#3a1c1a; border-color:#6b2f2a; }
+  /* Clair : barre latérale blanche, texte foncé */
+  :root[data-theme="clair"] .brand strong{ color:var(--deep); }
+  :root[data-theme="sombre"] header{ background:var(--sidebar); border-bottom:1px solid var(--line); }
+
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Jakarta","Segoe UI",system-ui,Arial,sans-serif}
 a{color:inherit}.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
 header{background:var(--deep);color:#fff}
