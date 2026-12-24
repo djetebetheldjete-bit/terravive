@@ -226,13 +226,20 @@
   .durtag{ font-size:.72rem; font-weight:700; padding:2px 9px; border-radius:20px; color:#fff; }
 
 /* v9 — tableau de bord en 4 onglets, plus simple */
-.ttabs{position:sticky;top:0;z-index:30;display:flex;gap:6px;margin:4px 0 16px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.05);overflow-x:auto;scrollbar-width:none}
+.tnav{position:sticky;top:0;z-index:30;display:flex;gap:8px;align-items:stretch;margin:4px 0 16px}
+.tback{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:.92rem;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.05)}
+.tback[hidden]{display:none}
+.tback svg{width:18px;height:18px}
+.tback:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.ttabs{flex:1;min-width:0;display:flex;gap:6px;margin:0;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.05);overflow-x:auto;scrollbar-width:none}
 .ttabs::-webkit-scrollbar{display:none}
 .ttabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.95rem;padding:11px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;min-height:44px}
 .ttabs button svg,.ttabs button [data-ico] svg{width:19px;height:19px}
 .ttabs button[aria-selected="true"]{background:var(--leaf);color:#fff}
 .ttabs button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-@media(max-width:860px){.ttabs{top:var(--trv-top,58px);margin:0 -2px 12px}.ttabs button{font-size:.86rem;padding:10px 10px;gap:6px}.ttabs button svg{width:17px;height:17px}}
+@media(max-width:860px){.tnav{top:var(--trv-top,58px);margin:0 -2px 12px}.tback{padding:0 10px}}
+@media(max-width:520px){.tback{flex-direction:column;justify-content:center;gap:2px;padding:6px 10px;font-size:.74rem}.tback svg{width:17px;height:17px}}
+@media(max-width:860px){.ttabs button{font-size:.86rem;padding:10px 10px;gap:6px}.ttabs button svg{width:17px;height:17px}}
 @media(max-width:400px){.ttabs button{flex:1 1 0;flex-direction:column;gap:2px;font-size:.74rem;padding:8px 4px}}
 #board.tabbed[data-ttab="jour"] [data-tab]:not([data-tab="jour"]),#board.tabbed[data-ttab="parcelles"] [data-tab]:not([data-tab="parcelles"]),#board.tabbed[data-ttab="carnet"] [data-tab]:not([data-tab="carnet"]),#board.tabbed[data-ttab="outils"] [data-tab]:not([data-tab="outils"]){display:none!important}
 #board.tabbed .grid.cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:0}
@@ -305,6 +312,7 @@ html.simple .adv{display:none!important}
 <script src="/icons.js"></script>
 <script src="/residus.js"></script>
 <script src="/voice.js"></script>
+<script src="/retour.js"></script>
   <link rel="stylesheet" href="/anim.css">
   <script src="/anim.js" defer></script>
   <link rel="stylesheet" href="/help.css">
@@ -354,12 +362,15 @@ html.simple .adv{display:none!important}
     <div id="authNote" style="display:none;" class="card">Connectez-vous pour voir votre tableau de bord. <a href="/app" style="color:var(--leaf);font-weight:600;">Ouvrir la page de connexion</a></div>
 
     <div id="board" style="display:none;">
+      <div class="tnav">
+      <button type="button" class="tback" id="tback" hidden aria-label="Revenir à l'onglet précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Retour</span></button>
       <nav class="ttabs" id="ttabs" role="tablist" aria-label="Sections du tableau de bord">
         <button type="button" role="tab" data-t="jour" data-tour="1" data-tour-title="Aujourd'hui" data-tour-text="Ce qu'il y a à faire aujourd'hui, la météo et les alertes de vos champs."><span data-ico="check"></span>Aujourd'hui</button>
         <button type="button" role="tab" data-t="parcelles" data-tour="2" data-tour-title="Mes parcelles" data-tour-text="Dessinez votre champ sur la carte, puis voyez son sol, son climat et la santé des plantes."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Mes parcelles</button>
         <button type="button" role="tab" data-t="carnet" data-tour="3" data-tour-title="Carnet" data-tour-text="Notez ce que vous faites (arrosage, compost, récolte…) : c'est ce qui prouve vos résultats."><span data-ico="notebook"></span>Carnet</button>
         <button type="button" role="tab" data-t="outils" data-tour="4" data-tour-title="Outils" data-tour-text="Plan de culture, conseiller, diagnostic photo, capteur, coopérative : tout le reste est ici."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Outils</button>
       </nav>
+      </div>
       <div class="card startg" data-tab="jour" id="startGuide" style="display:none;"></div>
       <div data-tab="jour" class="card today" id="todayCard" style="display:none;">
         <div class="todayhead">
@@ -807,9 +818,14 @@ html.simple .adv{display:none!important}
     if(!logEntries.length){ $("logList").innerHTML='<div class="muted">Aucune entrée pour cette parcelle. Commencez par noter votre prochain arrosage ou apport de compost.</div>'; return; }
     $("logList").innerHTML=logEntries.slice(0,40).map(e=>'<div class="logrow"><span class="d">'+esc(new Date(e.date+"T12:00:00").toLocaleDateString("fr-FR"))+'</span><span class="k">'+ico(LOG_ICON[e.kind]||"observation")+' '+esc(LOG_LABEL[e.kind]||e.kind)+'</span><span class="q">'+(e.qty!=null?esc(nf(e.qty)+" "+(e.unit||"")):"")+'</span><span class="n">'+esc([e.product,e.note].filter(Boolean).join(" · "))+'</span><button type="button" title="Supprimer" aria-label="Supprimer" data-logdel="'+esc(e.id)+'">'+ico("close")+'</button></div>').join("")
       +(logEntries.length>40?'<div class="muted" style="font-size:.8rem;">… et '+(logEntries.length-40)+' entrées plus anciennes (dans le fichier CSV).</div>':'');
-    $("logList").querySelectorAll("[data-logdel]").forEach(b=>b.addEventListener("click", async function(){
-      if(b.dataset.armed!=="1"){ b.dataset.armed="1"; b.textContent="Supprimer ?"; setTimeout(function(){ b.dataset.armed=""; b.innerHTML=ico("close"); },3500); return; }
-      try{ const r=await fetch("/api/fieldlog?id="+encodeURIComponent(b.getAttribute("data-logdel")),{method:"DELETE"}); if(r.ok) loadLog(); }catch(e){}
+    // Mode retour : la ligne disparaît tout de suite, avec « Annuler » pendant quelques secondes ;
+    // la suppression n'est envoyée au serveur qu'à la fin de ce délai (ou si la page se ferme).
+    $("logList").querySelectorAll("[data-logdel]").forEach(b=>b.addEventListener("click", function(){
+      const row=b.closest(".logrow"), id=b.getAttribute("data-logdel");
+      const del=async function(){ try{ const r=await fetch("/api/fieldlog?id="+encodeURIComponent(id),{method:"DELETE",keepalive:true}); if(r.ok) loadLog(); else if(row) row.style.display=""; }catch(e){ if(row) row.style.display=""; } };
+      if(!window.trvUndo){ del(); return; }
+      if(row) row.style.display="none";
+      trvUndo("Entrée supprimée du carnet.", function(){ if(row) row.style.display=""; }, { onExpire: del });
     }));
   }
   // ---- Mesures du terrain (arrosoirs, sacs…), converties en L ou en kg ----
@@ -2145,15 +2161,23 @@ html.simple .adv{display:none!important}
 /* v9 — onglets du tableau de bord + « Bien démarrer » */
 (function(){
   var board=document.getElementById("board"), bar=document.getElementById("ttabs"); if(!board||!bar) return;
-  var TABS=["jour","parcelles","carnet","outils"], cur=null;
+  var TABS=["jour","parcelles","carnet","outils"], cur=null, depth=0, backBtn=document.getElementById("tback");
   function get(){ return cur; }
   window.trvTab=get;
-  function show(t, noScroll){
+  // Mode retour : chaque changement d'onglet est ajouté à l'historique (mode "push"), si bien que le
+  // bouton « retour » du téléphone revient à l'onglet précédent au lieu de quitter le tableau de bord.
+  // "replace" : premier affichage ; "none" : on revient déjà en arrière (popstate).
+  function show(t, noScroll, mode){
     if(TABS.indexOf(t)<0) t="jour";
+    var prev=cur; mode=mode||"push";
     cur=t; board.classList.add("tabbed"); board.setAttribute("data-ttab",t);
-    bar.querySelectorAll("button").forEach(function(b){ var on=b.getAttribute("data-t")===t; b.setAttribute("aria-selected",on?"true":"false"); b.tabIndex=on?0:-1; });
+    bar.querySelectorAll("button[data-t]").forEach(function(b){ var on=b.getAttribute("data-t")===t; b.setAttribute("aria-selected",on?"true":"false"); b.tabIndex=on?0:-1; });
     try{ localStorage.setItem("trv-tab",t); }catch(e){}
-    if(history.replaceState) history.replaceState(null,"","#"+t);
+    try{
+      if(mode==="push"&&prev&&prev!==t){ depth++; history.pushState({ttab:t,d:depth},"","#"+t); }
+      else if(mode!=="none") history.replaceState({ttab:t,d:depth},"","#"+t);
+    }catch(e){}
+    if(backBtn) backBtn.hidden=!(depth>0);
     if(t==="parcelles"){ try{ loadLeaflet(); }catch(e){} setTimeout(function(){ try{ if(MAP) MAP.invalidateSize(); }catch(e){} },120); }
     if(!noScroll){ var top=board.getBoundingClientRect().top+scrollY-8; if(scrollY>top) scrollTo({top:top,behavior:"smooth"}); }
   }
@@ -2167,10 +2191,16 @@ html.simple .adv{display:none!important}
   });
   // Liens internes vers une ancre (ex. « Comment faire le test ? ») : ouvrir le bon onglet.
   document.addEventListener("click",function(e){ var a=e.target.closest('a[href^="#"]'); if(!a) return; var el=document.querySelector(a.getAttribute("href")); var c=el&&el.closest("[data-tab]"); if(c&&c.getAttribute("data-tab")!==cur) show(c.getAttribute("data-tab"),true); });
-  addEventListener("hashchange",function(){ var h=(location.hash||"").replace("#",""); if(TABS.indexOf(h)>=0&&h!==cur) show(h); });
+  addEventListener("popstate",function(e){
+    var st=e.state, h=(st&&st.ttab)||(location.hash||"").replace("#","");
+    if(TABS.indexOf(h)<0) return;
+    depth=(st&&st.d)||0;
+    if(h!==cur) show(h,false,"none"); else if(backBtn) backBtn.hidden=!(depth>0);
+  });
+  if(backBtn) backBtn.addEventListener("click",function(){ if(depth>0) history.back(); });
   var first=(location.hash||"").replace("#","");
   var saved=null; try{ saved=localStorage.getItem("trv-tab"); }catch(e){}
-  show(TABS.indexOf(first)>=0?first:(saved||"jour"), true);
+  show(TABS.indexOf(first)>=0?first:(saved||"jour"), true, "replace");
 
   // ---- Bien démarrer : 3 étapes cochées d'après les vraies données du compte ----
   var g=document.getElementById("startGuide");

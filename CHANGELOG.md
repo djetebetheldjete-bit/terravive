@@ -1,5 +1,12 @@
 # Journal des versions — Terravive
 
+## v9.1 — 24 décembre 2026 : mode retour
+Retour d'utilisation : « quand on se trompe d'action ou d'onglet, on ne peut pas revenir en arrière ».
+- **Bouton retour du téléphone** : dans l'espace planteur (Vos parcelles → Aujourd'hui → Votre travail, Profil) et dans le tableau de bord (les 4 onglets), chaque écran ouvert est ajouté à l'historique. Le bouton retour du téléphone ou du navigateur ramène à l'écran ou à l'onglet précédent, au lieu de quitter l'application. Les boutons « ← Retour » de l'écran suivent le même chemin.
+- **Bouton « Retour » dans le tableau de bord**, à gauche des onglets : il apparaît dès qu'on a changé d'onglet (y compris quand une fiche sol, climat ou parcelle a basculé d'elle-même sur « Mes parcelles ») et ramène à l'onglet d'avant.
+- **« Annuler » après une action** : un bandeau reste quelques secondes après « C'est fait » (la tâche redevient à faire et l'entrée est retirée du carnet ; hors ligne, elle est simplement retirée de la file d'attente du téléphone) et après la suppression d'une ligne du carnet (la suppression n'est envoyée qu'à la fin du délai ; elle remplace la double confirmation « Supprimer ? »).
+- Nouveau fichier commun `public/retour.js` (bandeau « Annuler »), gardé hors ligne. Service worker v38. 1 test ajouté.
+
 ## v9.0.1 — 24 décembre 2026 : la visite guidée attend la connexion
 - La visite guidée ne démarre plus avant la connexion et ne présente que ce qui est affiché. Sur le tableau de bord, elle est proposée une fois à chacun pour montrer les 4 onglets.
 
