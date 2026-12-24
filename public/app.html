@@ -141,6 +141,24 @@
   .fiche .mat input{ width:17px; height:17px; accent-color:var(--leaf); }
   .fiche .two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   @media(max-width:700px){ .fiche .two{ grid-template-columns:1fr; } .fiche td.when{ white-space:normal; min-width:92px; } }
+  /* Lecteur audio du plan */
+  .doc .trv-reading{ background:color-mix(in srgb, var(--sun, #E0A93B) 22%, transparent); border-radius:6px; box-shadow:0 0 0 4px color-mix(in srgb, var(--sun, #E0A93B) 22%, transparent); transition:background .2s; }
+  .abar{ position:fixed; left:12px; right:12px; bottom:18px; max-width:620px; margin:0 auto; z-index:950; display:none; align-items:center; gap:8px; padding:8px 10px 10px; border-radius:20px; background:var(--deep, #174D2B); color:#fff; box-shadow:0 12px 34px rgba(0,0,0,.28); flex-wrap:wrap; }
+  .abar.on{ display:flex; }
+  .abar button{ font:inherit; border:0; cursor:pointer; color:#fff; background:rgba(255,255,255,.14); border-radius:999px; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+  .abar button.main{ background:#fff; color:var(--deep, #174D2B); min-width:52px; min-height:52px; }
+  .abar button:focus-visible{ outline:3px solid var(--sun, #E0A93B); outline-offset:2px; }
+  .abar .ainfo{ flex:1 1 90px; min-width:0; line-height:1.25; }
+  .abar .ainfo b{ display:block; font-size:.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .abar .ainfo span{ font-size:.78rem; opacity:.8; }
+  .abar select{ font:inherit; font-size:.82rem; width:auto; max-width:104px; color:#fff; background:rgba(255,255,255,.14); border:0; border-radius:999px; padding:0 10px; min-height:44px; }
+  .abar select option{ color:#000; }
+  .abar .aprog{ flex-basis:100%; height:3px; border-radius:3px; background:rgba(255,255,255,.18); overflow:hidden; }
+  .abar .aprog i{ display:block; height:100%; width:0; background:var(--sun, #E0A93B); transition:width .3s; }
+  .aauto{ display:inline-flex; align-items:center; gap:6px; font-size:.85rem; color:var(--soft, #5b6b5f); cursor:pointer; min-height:44px; }
+  @media (max-width:860px){ body.m-on .abar{ bottom:calc(92px + env(safe-area-inset-bottom, 0px)); } }
+  body.audio-on .trv-fab-wrap{ display:none; }
+  body.audio-on #planContent{ padding-bottom:110px; }
 </style>
 <link rel="icon" type="image/png" href="/favicon-32.png">
 <link rel="stylesheet" href="/mobile.css">
@@ -265,6 +283,16 @@
             <button class="btn sun" id="pdfBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:15px;height:15px;vertical-align:-2px;margin-right:5px;"><path d="M6 3h8l4 4v14a0 0 0 0 1 0 0H6a0 0 0 0 1 0 0z"/><path d="M14 3v4h4"/><path d="M12 11v6M9 14l3 3 3-3"/></svg>Télécharger en PDF</button>
             <button class="btn" id="listenBtn" type="button" style="display:none;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/></svg>Écouter le plan</button>
             <button class="btn" id="newBtn" type="button">Nouveau plan</button>
+            <label class="aauto" id="autoWrap" style="display:none;"><input type="checkbox" id="audioAuto"> Mode audio : lire chaque plan automatiquement</label>
+          </div>
+          <div class="abar" id="abar" role="region" aria-label="Lecture audio du plan">
+            <button type="button" id="aPrev" aria-label="Partie précédente" title="Partie précédente"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+            <button type="button" class="main" id="aPlay" aria-label="Pause"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button type="button" id="aNext" aria-label="Partie suivante" title="Partie suivante"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+            <div class="ainfo" aria-live="polite"><b id="aTitle">Lecture du plan</b><span id="aSub"></span></div>
+            <select id="aRate" aria-label="Vitesse de lecture"><option value="0.85">Lent</option><option value="1" selected>Normal</option><option value="1.2">Rapide</option><option value="1.45">Très rapide</option></select>
+            <button type="button" id="aClose" aria-label="Fermer le lecteur" title="Fermer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <div class="aprog"><i id="aProg"></i></div>
           </div>
         </div>
       </div>
@@ -706,7 +734,7 @@
     $("planPills").innerHTML = pills.map(x=>'<span class="pill">'+x[0]+' : <b>'+esc(x[1])+'</b></span>').join("");
     $("planDoc").innerHTML = renderMd(plan.content);
     loadReview(plan);
-    { const lb=$("listenBtn"); if(lb){ if(window.trvCanSpeak && window.trvCanSpeak()){ lb.style.display="inline-block"; lb.innerHTML=ICON_SPEAK+"Écouter le plan"; } else { lb.style.display="none"; } try{ if(window.trvStop) window.trvStop(); }catch(e){} } }
+    { const lb=$("listenBtn"), can=!!(window.trvCanSpeak && window.trvCanSpeak()); closeReader(); if(lb){ lb.style.display=can?"inline-block":"none"; lb.innerHTML=ICON_SPEAK+"Écouter le plan"; } $("autoWrap").style.display=can?"inline-flex":"none"; try{ if(window.trvStop) window.trvStop(); }catch(e){} if(can&&audioAuto()) setTimeout(startReader, 400); }
     $("chatCard").style.display="block"; { var _b=document.getElementById("budgetCard"); if(_b) _b.style.display="block"; } $("thread").innerHTML="";
     $("chatHint").innerHTML='Une question sur votre culture de <b>'+esc(plan.crop)+'</b> ? Un problème observé ? Demandez ici.';
     window.scrollTo({top:0,behavior:"smooth"});
@@ -761,7 +789,7 @@
         const reader=r.body.getReader(), dec=new TextDecoder(); let buf="", text="", last=0, shown=false, finalPlan=null, failed=null;
         const paint=function(force){
           const now=Date.now(); if(!force && now-last<700) return; last=now;
-          if(!shown){ shown=true; $("planPlaceholder").style.display="none"; $("planContent").style.display="block"; $("reuseNote").style.display="none"; { const pr=$("planReview"); if(pr) pr.innerHTML=""; } $("planPills").innerHTML='<span class="pill">Culture : <b>'+esc(crop)+'</b></span><span class="pill">Rédaction en cours…</span>'; $("chatCard").style.display="none"; { const fc=$("ficheCard"); if(fc) fc.style.display="none"; } { const lb=$("listenBtn"); if(lb) lb.style.display="none"; } try{ $("planContent").scrollIntoView({behavior:"smooth",block:"start"}); }catch(e){} }
+          if(!shown){ shown=true; $("planPlaceholder").style.display="none"; $("planContent").style.display="block"; $("reuseNote").style.display="none"; { const pr=$("planReview"); if(pr) pr.innerHTML=""; } $("planPills").innerHTML='<span class="pill">Culture : <b>'+esc(crop)+'</b></span><span class="pill">Rédaction en cours…</span>'; $("chatCard").style.display="none"; { const fc=$("ficheCard"); if(fc) fc.style.display="none"; } { const lb=$("listenBtn"); if(lb) lb.style.display="none"; } closeReader(); try{ $("planContent").scrollIntoView({behavior:"smooth",block:"start"}); }catch(e){} }
           $("planDoc").innerHTML=renderMd(text)+'<p class="muted" style="margin-top:10px;"><span class="spin"></span> La suite arrive…</p>';
           btn.innerHTML='<span class="spin"></span> Rédaction en cours… ('+Math.round(text.length/100)/10+' k caractères)';
         };
@@ -952,13 +980,42 @@
       fs.addEventListener("click", function(){ if(on){ if(window.trvStop) trvStop(); on=false; fs.innerHTML=idle; return; } if(!currentFiche||!currentFiche.text) return; on=true; fs.innerHTML=ICON_STOP+"Arrêter"; trvSpeak(currentFiche.text.replace(/https?:\/\/\S+/g,"").replace(/[•☐▢□]/g,""), function(){ on=false; fs.innerHTML=idle; }); }); } }
   $("ficheCopy").addEventListener("click", async function(){ if(!currentFiche) return; try{ await navigator.clipboard.writeText(currentFiche.text); this.textContent="Copié ✓"; }catch(e){ this.textContent="Copie impossible"; } const b=this; setTimeout(function(){ b.textContent="Copier"; },2000); });
   // Lecture à voix haute de l'itinéraire (en français).
-  function planToSpeech(md){ return String(md||"")
-      .replace(/```[\s\S]*?```/g," ")           // blocs de code
-      .replace(/\|/g," ")                         // tableaux
-      .replace(/[#*_`>-]/g," ")                   // symboles markdown
-      .replace(/\s+/g," ").trim(); }
-  { const lb=$("listenBtn"); if(lb){ let on=false; lb.addEventListener("click", function(){ if(on){ if(window.trvStop) trvStop(); on=false; lb.innerHTML=ICON_SPEAK+"Écouter le plan"; return; } if(!currentPlan) return; on=true; lb.innerHTML=ICON_STOP+"Arrêter la lecture"; trvSpeak(planToSpeech(currentPlan.content), function(){ on=false; lb.innerHTML=ICON_SPEAK+"Écouter le plan"; }); }); } }
-  $("newBtn").addEventListener("click", ()=>{ try{ if(window.trvStop) trvStop(); }catch(e){} $("planContent").style.display="none"; $("planPlaceholder").style.display="block"; $("chatCard").style.display="none"; $("ficheCard").style.display="none"; { var _b=document.getElementById("budgetCard"); if(_b) _b.style.display="none"; } window.scrollTo({top:0,behavior:"smooth"}); });
+  // ---- Lecteur audio du plan : bloc par bloc, pause, parties, vitesse, surlignage ----
+  let reader=null; let followScroll=true;
+  const PLAY_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>', PAUSE_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+  function audioAuto(){ try{ return localStorage.getItem("trv-audio-auto")==="1"; }catch(e){ return false; } }
+  function closeReader(){ if(reader){ reader.destroy(); reader=null; } $("abar").classList.remove("on"); document.body.classList.remove("audio-on"); const lb=$("listenBtn"); if(lb) lb.innerHTML=ICON_SPEAK+"Écouter le plan"; }
+  function onReaderState(s){
+    $("aPlay").innerHTML=s.playing?PAUSE_SVG:PLAY_SVG; $("aPlay").setAttribute("aria-label", s.playing?"Pause":"Lecture");
+    if(s.done){ $("aTitle").textContent="Lecture terminée"; $("aSub").textContent="Appuyez sur lecture pour réécouter depuis le début."; $("aProg").style.width="100%"; return; }
+    $("aTitle").textContent=s.title||"Introduction";
+    $("aSub").textContent=(s.sections?("Partie "+Math.max(s.section,1)+" sur "+s.sections+" · "):"")+Math.round(100*(s.block-1)/Math.max(s.blocks,1))+" %";
+    $("aProg").style.width=Math.round(100*(s.block-1)/Math.max(s.blocks,1))+"%";
+    if(s.playing&&followScroll&&s.el){ const r=s.el.getBoundingClientRect(); if(r.top<80||r.bottom>innerHeight-200){ try{ s.el.scrollIntoView({behavior:"smooth",block:"center"}); }catch(e){} } }
+  }
+  function startReader(){
+    if(!(window.trvReader&&window.trvCanSpeak&&trvCanSpeak())) return;
+    if(reader) reader.destroy();
+    reader=trvReader($("planDoc"), onReaderState);
+    reader.setRate(parseFloat($("aRate").value)||1);
+    $("abar").classList.add("on"); document.body.classList.add("audio-on"); const lb=$("listenBtn"); if(lb) lb.innerHTML=ICON_STOP+"Fermer la lecture";
+    reader.play();
+  }
+  { const lb=$("listenBtn"); if(lb){ lb.addEventListener("click", function(){ if(reader){ closeReader(); return; } if(currentPlan) startReader(); }); } }
+  document.body.appendChild($("abar")); // hors des blocs animés : sinon « position:fixed » suit le bloc
+  $("aPlay").addEventListener("click", function(){ if(reader){ followScroll=true; reader.toggle(); } });
+  $("aNext").addEventListener("click", function(){ if(reader){ followScroll=true; reader.next(); } });
+  $("aPrev").addEventListener("click", function(){ if(reader){ followScroll=true; reader.prev(); } });
+  $("aClose").addEventListener("click", closeReader);
+  $("aRate").addEventListener("change", function(){ try{ localStorage.setItem("trv-audio-rate", this.value); }catch(e){} if(reader) reader.setRate(parseFloat(this.value)||1); });
+  try{ const r=localStorage.getItem("trv-audio-rate"); if(r&&$("aRate").querySelector('option[value="'+r+'"]')) $("aRate").value=r; }catch(e){}
+  $("audioAuto").checked=audioAuto();
+  $("audioAuto").addEventListener("change", function(){ try{ localStorage.setItem("trv-audio-auto", this.checked?"1":"0"); }catch(e){} if(this.checked&&!reader&&currentPlan) startReader(); });
+  // Toucher un passage du plan pendant la lecture : la lecture reprend à cet endroit.
+  $("planDoc").addEventListener("click", function(e){ if(reader&&$("abar").classList.contains("on")){ const t=e.target.closest("h2,p,li,tr"); if(t&&reader.jumpTo(t)) followScroll=true; } });
+  // Si l'utilisateur fait défiler lui-même, on arrête de le ramener au passage lu (jusqu'au prochain bouton).
+  addEventListener("wheel", function(){ followScroll=false; }, {passive:true}); addEventListener("touchmove", function(){ followScroll=false; }, {passive:true});
+  $("newBtn").addEventListener("click", ()=>{ closeReader(); try{ if(window.trvStop) trvStop(); }catch(e){} $("planContent").style.display="none"; $("planPlaceholder").style.display="block"; $("chatCard").style.display="none"; $("ficheCard").style.display="none"; { var _b=document.getElementById("budgetCard"); if(_b) _b.style.display="none"; } window.scrollTo({top:0,behavior:"smooth"}); });
 
   loadMe();
 
