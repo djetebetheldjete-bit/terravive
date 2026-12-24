@@ -70,6 +70,7 @@ try{ if(sessionStorage.getItem("trv-arrive")==="1"){ sessionStorage.removeItem("
   .nav a .ico{width:23px;height:23px}.nav a.on{color:var(--leaf)}
   .scr{display:none}.scr.on{display:block}
   .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(18px);background:var(--ink);color:var(--surface);padding:11px 17px;border-radius:11px;font-size:.88rem;font-weight:600;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:50}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  body{--trv-undo-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   .load{text-align:center;color:var(--soft);padding:40px 10px}
   /* ---------- Mouvement (court, ease-out pour ce qui entre, ease-in-out pour ce qui bouge déjà) ---------- */
   :root{ --out:cubic-bezier(.165,.84,.44,1); --inout:cubic-bezier(.645,.045,.355,1); --sky:#174D2B; }
@@ -240,7 +241,7 @@ try{ if(sessionStorage.getItem("trv-arrive")==="1"){ sessionStorage.removeItem("
 
   <!-- AUJOURD'HUI (par parcelle) -->
   <section class="scr" data-s="today">
-    <button class="back" onclick="go('home')">← Vos parcelles</button>
+    <button class="back" onclick="back('home')">← Vos parcelles</button>
     <div class="phead pin"><svg class="deco" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5v-8.6"/><path d="M12 12.6c0-3.3-2.2-5.3-6.2-5.3 0 3.7 2.3 5.3 6.2 5.3z"/><path d="M12 10.4c0-2.9 2-4.8 5.8-4.8 0 3.3-2.1 4.8-5.8 4.8z"/></svg>
       <div class="sec" id="tNom"></div>
       <div class="sub" id="tCrop"></div>
@@ -254,7 +255,7 @@ try{ if(sessionStorage.getItem("trv-arrive")==="1"){ sessionStorage.removeItem("
 
   <!-- VOTRE TRAVAIL -->
   <section class="scr" data-s="travail">
-    <button class="back" onclick="go('today')">← Retour</button>
+    <button class="back" onclick="back('today')">← Retour</button>
     <div class="sec" style="margin-top:8px">Votre travail</div>
     <div class="sub">Ce que vous avez noté sur cette parcelle.</div>
     <div id="travailBody"><div class="load">Chargement…</div></div>
@@ -281,6 +282,7 @@ try{ if(sessionStorage.getItem("trv-arrive")==="1"){ sessionStorage.removeItem("
 <div class="toast" id="toast"></div>
 
 <script src="/voice.js" defer></script>
+<script src="/retour.js"></script>
 <script>
 "use strict";
 var P={
@@ -418,13 +420,31 @@ $("navDiag").innerHTML=ic("camera",23)+"Diagnostic";
 $("navProfil").innerHTML=ic("user",23)+"Profil";
 $("icCoop").innerHTML=ic("users",20);$("icFull").innerHTML=ic("grid",20);
 
-function go(name){
+// Mode retour : chaque écran ouvert est ajouté à l'historique du navigateur, si bien que le bouton
+// « retour » du téléphone (ou du navigateur) ramène à l'écran précédent au lieu de quitter l'application.
+var navDepth=0;
+function go(name, fromHistory){
+  if(!fromHistory&&window.history&&history.pushState){
+    var st=history.state||{}, pid=(name==="today"||name==="travail")&&cur?cur.id:null;
+    if(st.s!==name||st.p!==pid){ navDepth++; history.pushState({s:name,p:pid,d:navDepth},""); }
+  }
   document.querySelectorAll(".scr").forEach(function(s){s.classList.toggle("on",s.dataset.s===name);});
   $("navHome").classList.toggle("on",name==="home");
   $("navProfil").classList.toggle("on",name==="profil");
   $("topTtl").style.display="none";$("topBrand").style.display="flex";
   window.scrollTo(0,0);
 }
+// Boutons « ← Retour » de l'écran : on revient vraiment en arrière (même chemin que le bouton du téléphone).
+function back(fallback){ if(navDepth>0&&history.state&&history.state.d>0) history.back(); else go(fallback); }
+try{ history.replaceState({s:"home",p:null,d:0},""); }catch(e){}
+addEventListener("popstate",function(e){
+  var st=e.state||{s:"home",d:0}; navDepth=st.d||0;
+  if(st.s==="today"||st.s==="travail"){
+    var p=PARCELS.filter(function(x){return x.id===st.p;})[0];
+    if(!p){ go("home",true); return; }
+    if(st.s==="today") openParcel(p.id,true); else { cur=p; openTravail(true); }
+  } else go(st.s||"home",true);
+});
 var tt;function toast(m){if(!m)return;var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){t.classList.remove("show");},2200);}
 
 async function boot(){
@@ -478,7 +498,7 @@ function renderParcels(){
     return '<button class="pcard pin" style="--i:'+PARCELS.indexOf(p)+'" onclick="openParcel(\''+esc(p.id)+'\')"><span class="ptile">'+ic("sprout",24)+'</span><span><span class="nm">'+esc(p.name)+'</span>'+(t&&t.crop?'<br><span class="lu">'+esc(t.crop)+'</span>':'')+'<br>'+badge+'</span><span class="arr">→</span></button>';
   }).join("");
 }
-function openParcel(id){
+function openParcel(id, fromHistory){
   cur=PARCELS.filter(function(p){return p.id===id;})[0]; if(!cur)return;
   var t=TODAY[id]||{};
   $("tNom").textContent=cur.name;
@@ -490,7 +510,7 @@ function openParcel(id){
   var lb=$("tListen");
   if(window.trvCanSpeak&&trvCanSpeak()&&t.speech){ lb.style.display=""; lb.innerHTML=ic("speaker",18)+" Écouter"; } else lb.style.display="none";
   renderTodayBody(t);
-  go("today");
+  go("today", fromHistory);
   loadStageClimate(id);
 }
 function fdate(iso){ try{ return new Date(String(iso).slice(0,10)+"T12:00:00").toLocaleDateString("fr-FR"); }catch(e){ return iso; } }
@@ -548,19 +568,33 @@ async function markDone(btn,parcelId,i,faire){
   if(sessionDone[key]){ return; }
   btn.disabled=true;
   var payload={ client_id:newClientId(), parcel_id:parcelId, date:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10), kind:"observation", note:"Fait : "+faire };
-  var queued=function(){ qSet(qGet().concat([{ p:payload, t:Date.now() }])); sessionDone[key]=true; var card=btn.closest(".task"); if(card){card.classList.add("done");} btn.innerHTML=ic("check",16)+" Fait"; updateProg(); toast("Pas de réseau : c'est gardé sur le téléphone, envoi automatique au retour du réseau."); };
+  var undo=function(){ undoDone(key,btn,payload.client_id); };
+  var queued=function(){ qSet(qGet().concat([{ p:payload, t:Date.now() }])); sessionDone[key]=true; var card=btn.closest(".task"); if(card){card.classList.add("done");} btn.innerHTML=ic("check",16)+" Fait"; updateProg(); undoOr("Pas de réseau : c'est gardé sur le téléphone, envoi automatique au retour du réseau.", undo); };
   if(navigator.onLine===false){ queued(); return; }
   try{
     var r=await fetch("/api/fieldlog",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
-    if(r.ok){ sessionDone[key]=true; var card=btn.closest(".task"); if(card){card.classList.add("done");} btn.innerHTML=ic("check",16).replace('class="ico"','class="ico drawcheck"')+" Fait"; updateProg(); toast("Bien joué ! C'est noté dans votre carnet."); }
+    if(r.ok){ sessionDone[key]=true; var card=btn.closest(".task"); if(card){card.classList.add("done");} btn.innerHTML=ic("check",16).replace('class="ico"','class="ico drawcheck"')+" Fait"; updateProg(); undoOr("Bien joué ! C'est noté dans votre carnet.", undo); }
     else if(r.status>=500){ queued(); }
     else { var d={};try{d=await r.json();}catch(e){} toast(d.error||"Impossible d'enregistrer. Réessayez."); btn.disabled=false; }
   }catch(e){ queued(); }
 }
+// Mode retour : « C'est fait » touché par erreur → « Annuler » pendant quelques secondes.
+function undoOr(msg, fn){ if(window.trvUndo) trvUndo(msg, fn); else toast(msg); }
+async function undoDone(key, btn, clientId){
+  var reset=function(){ sessionDone[key]=false; var card=btn.closest(".task"); if(card) card.classList.remove("done"); btn.disabled=false; btn.innerHTML="C'est fait"; updateProg(); };
+  // Encore dans la file hors ligne : on le retire simplement du téléphone.
+  var q=qGet(), left=q.filter(function(x){ return !(x.p&&x.p.client_id===clientId); });
+  if(left.length<q.length&&!qBusy){ qSet(left); reset(); toast("Annulé."); return; }
+  try{
+    var r=await fetch("/api/fieldlog?id="+encodeURIComponent(clientId),{method:"DELETE"});
+    if(r.ok){ reset(); toast("Annulé : retiré de votre carnet."); return; }
+  }catch(e){}
+  toast("Impossible d'annuler sans réseau. Vous pourrez supprimer cette ligne dans le carnet de l'espace complet.");
+}
 function listen(){ var t=cur?TODAY[cur.id]:null; if(t&&t.speech&&window.trvSpeak){ if(window.trvSpeaking&&trvSpeaking()){trvStop();return;} trvSpeak(t.speech,null,"fr"); toast("Lecture à voix haute…"); } }
-function openTravail(){
+function openTravail(fromHistory){
   if(!cur)return;
-  $("travailBody").innerHTML='<div class="load">Chargement…</div>'; go("travail");
+  $("travailBody").innerHTML='<div class="load">Chargement…</div>'; go("travail", fromHistory);
   fetch("/api/fieldlog?parcel="+encodeURIComponent(cur.id)).then(function(r){return r.json();}).then(function(d){
     var ents=(d.entries||[]).slice(0,20);
     if(!ents.length){ $("travailBody").innerHTML='<div class="empty"><div class="ic">'+ic("notebook",30)+'</div><div>Rien de noté pour l\'instant. Cochez « C\'est fait » sur une tâche pour commencer.</div></div>'; return; }

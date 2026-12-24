@@ -10,7 +10,7 @@
 const VERSION = "terravive-v39";
 const SHELL = [
   "/accueil", "/app", "/connexion", "/tableau", "/planteur", "/arduino", "/comprendre", "/conseiller", "/cooperative", "/diagnostic", "/distribution",
-  "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/logo.png", "/favicon-32.png", "/pwa.js", "/mobile.css", "/mobile.js", "/anims.css", "/anims.js", "/icons.js", "/residus.js", "/voice.js"
+  "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/logo.png", "/favicon-32.png", "/pwa.js", "/mobile.css", "/mobile.js", "/anims.css", "/anims.js", "/icons.js", "/residus.js", "/voice.js", "/retour.js"
 ];
 
 self.addEventListener("install", (e) => {
