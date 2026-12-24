@@ -162,6 +162,26 @@ create table if not exists trv_stock_order_items (
 );
 create index if not exists trv_stock_order_items_order_idx on trv_stock_order_items (order_id);
 
+-- Cloison entre coopératives : à qui appartient chaque ligne (null = espace Terravive) ---
+alter table trv_stock_producers add column if not exists coop_id text;
+create index if not exists trv_stock_producers_coop_idx on trv_stock_producers (coop_id);
+alter table trv_stock_products add column if not exists coop_id text;
+create index if not exists trv_stock_products_coop_idx on trv_stock_products (coop_id);
+alter table trv_stock_movements add column if not exists coop_id text;
+create index if not exists trv_stock_movements_coop_idx on trv_stock_movements (coop_id);
+alter table trv_stock_harvests add column if not exists coop_id text;
+create index if not exists trv_stock_harvests_coop_idx on trv_stock_harvests (coop_id);
+alter table trv_stock_sales add column if not exists coop_id text;
+create index if not exists trv_stock_sales_coop_idx on trv_stock_sales (coop_id);
+alter table trv_stock_sale_items add column if not exists coop_id text;
+create index if not exists trv_stock_sale_items_coop_idx on trv_stock_sale_items (coop_id);
+alter table trv_stock_payments add column if not exists coop_id text;
+create index if not exists trv_stock_payments_coop_idx on trv_stock_payments (coop_id);
+alter table trv_stock_losses add column if not exists coop_id text;
+create index if not exists trv_stock_losses_coop_idx on trv_stock_losses (coop_id);
+alter table trv_stock_audit_logs add column if not exists coop_id text;
+create index if not exists trv_stock_audit_logs_coop_idx on trv_stock_audit_logs (coop_id);
+
 -- ============================================================================
 -- RPC : validation ATOMIQUE d'une vente (Partie 12).
 -- Vérifie le stock disponible de chaque ligne, refuse si insuffisant, crée les
@@ -175,10 +195,11 @@ set search_path = public, extensions
 as $$
 declare
   v_status text;
+  v_coop text;
   r record;
   v_available numeric(14,3);
 begin
-  select status into v_status from trv_stock_sales where id = p_sale_id for update;
+  select status, coop_id into v_status, v_coop from trv_stock_sales where id = p_sale_id for update;
   if not found then
     return json_build_object('ok', false, 'error', 'Vente introuvable.');
   end if;
@@ -203,15 +224,15 @@ begin
 
   -- 2) Création des mouvements de sortie
   for r in select id, product_id, qty from trv_stock_sale_items where sale_id = p_sale_id loop
-    insert into trv_stock_movements(id, product_id, type, qty, reason, ref_type, ref_id, created_by)
-    values (encode(gen_random_bytes(12),'hex'), r.product_id, 'out', r.qty, 'sale', 'sale', p_sale_id, p_actor);
+    insert into trv_stock_movements(id, product_id, type, qty, reason, ref_type, ref_id, created_by, coop_id)
+    values (encode(gen_random_bytes(12),'hex'), r.product_id, 'out', r.qty, 'sale', 'sale', p_sale_id, p_actor, v_coop);
   end loop;
 
   -- 3) Validation de la vente
   update trv_stock_sales set status='validee', validated_at=now() where id = p_sale_id;
 
-  insert into trv_stock_audit_logs(id, action, actor, ref)
-  values (encode(gen_random_bytes(10),'hex'), 'sale_validate', p_actor, json_build_object('sale_id', p_sale_id));
+  insert into trv_stock_audit_logs(id, action, actor, ref, coop_id)
+  values (encode(gen_random_bytes(10),'hex'), 'sale_validate', p_actor, json_build_object('sale_id', p_sale_id), v_coop);
 
   return json_build_object('ok', true);
 end;

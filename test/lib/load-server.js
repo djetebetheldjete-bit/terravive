@@ -64,6 +64,7 @@ function loadServer() {
     if (name === "crypto") return require("crypto");
     if (name === "os") return os;
     if (name === "zlib") return require("zlib");
+    if (name === "async_hooks") return require("async_hooks"); // module de Node, cloison du Stock
     // Modules internes du dépôt (./lib/*.js, sans dépendance externe) : chargés depuis le vrai dossier.
     if (/^\.\/lib\/[\w-]+$/.test(name)) return require(path.join(path.dirname(serverPath), name));
     // Le code de production n'importe rien d'autre (zéro dépendance).

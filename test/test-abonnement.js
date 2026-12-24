@@ -126,6 +126,34 @@ async function main() {
       const ok = await codes(anim); assert.ok(!ok.includes(402), "la formule validée ouvre les outils : " + ok);
       assert.strictEqual((await req("GET", "/api/coop/equipment", { cookie: membre })).status, 200, "les membres en profitent aussi");
       assert.strictEqual((await me(anim)).tools, true);
+      // Deux coopératives abonnées : chacune ne voit et ne touche que son propre stock.
+      const autre = await account("anim2@test.ci");
+      await req("POST", "/api/admin/animator", { cookie: admin, json: { email: "anim2@test.ci" } });
+      await req("POST", "/api/coop/leave", { cookie: autre, json: {} }); // rattaché d'office à la première coopérative à l'inscription
+      assert.strictEqual((await req("POST", "/api/coop/create", { cookie: autre, json: { name: "Coop deux", region: "Man" } })).status, 200);
+      await declare(autre, "0700000000", "coop_petite"); await decide(admin, (await pending())[0].id, true);
+      const post = (c, u, json) => req("POST", "/api/stock/" + u, { cookie: c, json });
+      const prod = (await post(anim, "products", { name: "Cacao test", unit: "kg", price: 1000, is_public: true })).json.product.id;
+      assert.strictEqual((await post(anim, "harvests", { product_id: prod, qty: 50, unit: "kg" })).status, 200);
+      const vente = (await post(anim, "sales", { customer_name: "Client secret", items: [{ product_id: prod, qty: 5 }] })).json.saleId;
+      const prodDispo = async (c) => (await req("GET", "/api/stock/product?id=" + prod, { cookie: c }));
+      for (const c of [autre, admin]) {
+        assert.strictEqual((await prodDispo(c)).status, 404);
+        assert.strictEqual((await req("GET", "/api/stock/sale?id=" + vente, { cookie: c })).status, 404);
+        for (const [u, j] of [["products/update", { id: prod, price: 1 }], ["products/delete", { id: prod }], ["sales/validate", { id: vente }], ["sales/cancel", { id: vente }], ["payments", { sale_id: vente, amount: 10, method: "especes" }]])
+          assert.strictEqual((await post(c, u, j)).status, 404, u);
+        assert.strictEqual((await post(c, "harvests", { product_id: prod, qty: 1 })).status, 400);
+        assert.strictEqual((await post(c, "losses", { product_id: prod, qty: 1, cause: "autre" })).status, 400);
+        assert.strictEqual((await post(c, "sales", { items: [{ product_id: prod, qty: 1 }] })).status, 400);
+        for (const u of ["overview", "products", "producers", "harvests", "losses", "sales", "export.csv?type=products", "export.csv?type=sales"]) {
+          const r = await req("GET", "/api/stock/" + u, { cookie: c }); assert.strictEqual(r.status, 200, u);
+          assert.ok(!/Cacao test|Client secret/.test(r.text), "fuite vers un autre espace : " + u);
+        }
+      }
+      assert.strictEqual((await post(anim, "sales/validate", { id: vente })).status, 200);
+      assert.strictEqual((await prodDispo(anim)).json.product.on_hand, 45, "la vente validée sort du bon stock");
+      assert.ok(!/sale_validate/.test((await req("GET", "/api/stock/logs", { cookie: admin })).text), "le journal est séparé aussi");
+      assert.ok((await req("GET", "/api/shop/products", { cookie: autre })).text.includes("Cacao test"), "la boutique montre les produits de toutes les coopératives");
       const f = path.join(srv.dataDir, "store.json"), s2 = JSON.parse(fs.readFileSync(f, "utf8"));
       s2.payments.forEach((x) => { if (x.expires_at) x.expires_at = "2020-01-01T00:00:00.000Z"; }); fs.writeFileSync(f, JSON.stringify(s2));
       assert.deepStrictEqual(await codes(anim), outils.map(() => 402), "une formule terminée referme les outils");
