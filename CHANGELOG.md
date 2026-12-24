@@ -1,5 +1,8 @@
 # Journal des versions — Terravive
 
+## v9.0.1 — 24 décembre 2026 : la visite guidée attend la connexion
+- La visite guidée ne démarre plus avant la connexion et ne présente que ce qui est affiché. Sur le tableau de bord, elle est proposée une fois à chacun pour montrer les 4 onglets.
+
 ## v9.0 — 21 décembre 2026 : un tableau de bord plus simple
 Retour d'utilisation : « trop de fonctions, trop technique, lourd sur téléphone ».
 - **4 onglets** au lieu d'une longue page : **Aujourd'hui** (tâches, météo, conseil du jour), **Mes parcelles** (carte, sol, climat, mesures), **Carnet** (travaux notés, résidus), **Outils** (plan de culture, conseiller, diagnostic, capteur, coopérative, durabilité). L'onglet est gardé d'une visite à l'autre et dans l'adresse (`/tableau#carnet`). Une fiche ouverte (sol, climat, fiche parcelle) bascule d'elle-même sur « Mes parcelles ». Sur téléphone, la page passe d'environ 6 écrans à 2.

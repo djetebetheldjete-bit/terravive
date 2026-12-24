@@ -6,7 +6,9 @@
   function all(s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); }
   function ready(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-  function pageKey() { return "trv-tour-" + location.pathname.replace(/[^a-z]/gi, "") ; }
+  // Tableau de bord : clé propre à la v9, pour que la visite des 4 onglets soit proposée une fois à chacun.
+  function pageKey() { var k = location.pathname.replace(/[^a-z]/gi, ""); return "trv-tour-" + k + (k === "tableau" ? "-v9" : ""); }
+  function visible(el) { return el.getClientRects().length > 0; }
 
   /* ================= VISITE GUIDÉE ================= */
   var ov, hole, ring, tip, steps = [], idx = 0;
@@ -49,7 +51,8 @@
     if (done) store(pageKey(), "1");
   }
   function start(force) {
-    steps = all("[data-tour]").sort(function (a, b) { return (+a.getAttribute("data-tour")) - (+b.getAttribute("data-tour")); });
+    // Uniquement ce qui est affiché : jamais d'explication sur un élément caché (ex. avant la connexion).
+    steps = all("[data-tour]").filter(visible).sort(function (a, b) { return (+a.getAttribute("data-tour")) - (+b.getAttribute("data-tour")); });
     if (!steps.length) return;
     if (!force && store(pageKey())) return;
     idx = 0;
@@ -119,6 +122,11 @@
       el.addEventListener("click", function (e) { e.preventDefault(); showHelp(el.getAttribute("data-help")); });
     });
     // Démarrage auto de la visite (une seule fois), après un court délai.
-    setTimeout(function () { start(false); }, 650);
+    // On attend qu'un élément à présenter soit visible : sur le tableau de bord, c'est après la connexion.
+    if (!all("[data-tour]").length || store(pageKey())) return;
+    var essais = 0, attente = setInterval(function () {
+      if (all("[data-tour]").some(visible)) { clearInterval(attente); setTimeout(function () { start(false); }, 650); }
+      else if (++essais > 120) clearInterval(attente);
+    }, 500);
   });
 })();
