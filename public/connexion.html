@@ -13,14 +13,14 @@
 try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("splash"); }catch(e){}</script>
 <style>
   :root{ --leaf:#2E7D46; --deep:#174D2B; --sky:#174D2B; --sky2:#225f37; --sun:#E0A93B; --ink:#14261A; --soft:#5b6b5f; --faint:#8a9a8d;
-    --bg:#f3f7f1; --surface:#ffffff; --surface2:#f5f9f3; --line:#dde7dc; --bad:#c0392b; --f-display:Georgia,'Times New Roman',serif;
+    --bg:#f3f7f1; --surface:#ffffff; --surface2:#f5f9f3; --line:#dde7dc; --bad:#c0392b; --f-display:"Fraunces",Georgia,serif;
     --out:cubic-bezier(.165,.84,.44,1); --inout:cubic-bezier(.645,.045,.355,1); --head:236px; }
   :root[data-theme="clair"]{ --leaf:#2f855a; --deep:#276749; --sky:#276749; --sky2:#2f7a54; --bg:#f3f5f7; --surface2:#f7f9fb; --line:#e6e9ec; --ink:#1a2430; --soft:#5a6675; }
   :root[data-theme="sombre"]{ --leaf:#5bbf84; --deep:#8fd6a9; --sky:#0c2316; --sky2:#13331f; --bg:#0e1712; --surface:#15241b; --surface2:#1a2c21; --line:#223228; --ink:#e7f1ea; --soft:#a6b7ad; --faint:#7c8d83; color-scheme:dark; }
   :root[data-theme="terre"]{ --leaf:#7a6a3a; --deep:#5c4a22; --sky:#4a3b1a; --sky2:#5e4b24; --bg:#f4efe3; --surface:#fffdf8; --surface2:#f7f1e5; --line:#e6ddcb; --ink:#2a2416; --soft:#6b6150; }
   *{ box-sizing:border-box; margin:0; padding:0; }
   html,body{ min-height:100%; }
-  body{ font-family:"Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; overflow-x:hidden; }
+  body{ font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; overflow-x:hidden; }
 
   /* ---------- Le ciel (bandeau vert) et sa colline ----------
      Au repos, on ne voit que le haut du ciel (--head) et la courbe de la colline.
