@@ -100,6 +100,11 @@ try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-m
   .alt{ text-align:center; margin-top:20px; font-size:.9rem; color:var(--soft); }
   .alt a{ color:var(--leaf); font-weight:600; text-decoration:none; }
   .note{ text-align:center; color:var(--faint); font-size:.8rem; margin-top:10px; }
+  .demo{ margin-top:18px; padding-top:14px; border-top:1px dashed var(--line, #d9d2c3); text-align:center; }
+  .demo-btn{ font:inherit; font-weight:700; padding:11px 20px; border-radius:999px; border:1.5px solid currentColor; background:transparent; color:var(--leaf, #2f6b3a); cursor:pointer; min-height:44px; }
+  .demo-btn:disabled{ opacity:.6; cursor:wait; }
+  .demo.hi{ margin:4px 0 18px; padding:0 0 14px; border-top:0; border-bottom:1px dashed var(--line, #d9d2c3); }
+  .demo.hi .demo-btn{ background:var(--leaf, #2f6b3a); color:#fff; border-color:transparent; }
 
   @media (min-width:700px){ :root{ --head:250px; } }
   @media (prefers-reduced-motion:reduce){
@@ -138,6 +143,10 @@ try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-m
     </form>
     <p class="alt" style="--i:4">Animateur, client ou administrateur ? <a href="/app?login=1">Connexion par e-mail</a></p>
     <p class="note" style="--i:5">Le code PIN se choisit à l'inscription : 4 à 8 chiffres.</p>
+    <div class="demo" id="demoBox" style="--i:6">
+      <button class="demo-btn" id="demoGo" type="button">Essayer la démo</button>
+      <p class="note">Sans inscription : un espace d'essai avec des données fictives, valable 2 heures.</p>
+    </div>
   </main>
 
 <script>
@@ -193,6 +202,17 @@ try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-m
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ b.style.transform="scale("+Math.ceil(far/27+1)+")"; }); });
     setTimeout(function(){ location.href=dest; }, 480);
   }
+
+  // Démo (lien du sondage : /connexion?demo=1 met le bouton en avant).
+  if(/[?&]demo=1\b/.test(location.search)){ var dbx=$("demoBox"); dbx.classList.add("hi"); $("seg").parentNode.insertBefore(dbx,$("seg")); }
+  $("demoGo").addEventListener("click",async function(){
+    var b=$("demoGo"); b.disabled=true; $("err").textContent="";
+    try{
+      var r=await fetch("/api/auth/demo",{ method:"POST" }), d=await r.json().catch(function(){ return {}; });
+      if(!r.ok||!d.ok){ b.disabled=false; $("err").textContent=d.error||"La démo n'a pas pu démarrer."; return; }
+      location.href=d.dest||"/planteur";
+    }catch(err){ b.disabled=false; $("err").textContent="Pas de connexion. Réessayez."; }
+  });
 
   $("f").addEventListener("submit",async function(e){
     e.preventDefault();

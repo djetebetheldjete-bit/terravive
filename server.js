@@ -195,7 +195,7 @@ function userProfile(u) { return (u && u.profile === "client") ? "client" : "cul
 // Un admin / animateur / cultivateur certifié n'est JAMAIS traité comme un client,
 // même si son profil valait « client ». Sert à fermer les pages et API techniques.
 function isClientOnly(u) { return !!u && userProfile(u) === "client" && !isAdmin(u) && !isAnimator(u) && !u.certified; }
-function publicUser(u) { return u ? { id: u.id, email: isPlanteurPhone(u) ? null : u.email, phone: isPlanteurPhone(u) ? String(u.email).split("@")[0] : null, name: u.name, region: u.region || null, isAdmin: isAdmin(u), animator: isAnimator(u), certified: !!(u && u.certified), profile: userProfile(u), admin_email: isAdminEmail(u) } : null; }
+function publicUser(u) { return u ? { id: u.id, email: isPlanteurPhone(u) ? null : u.email, phone: isPlanteurPhone(u) ? String(u.email).split("@")[0] : null, name: u.name, region: u.region || null, isAdmin: isAdmin(u), animator: isAnimator(u), certified: !!(u && u.certified), demo: isDemoUser(u), profile: userProfile(u), admin_email: isAdminEmail(u) } : null; }
 async function setUserAnimator(userId, val) {
   if (USE_DB) { try { await sb(`/trv_users?id=eq.${encodeURIComponent(userId)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ animator: !!val }) }); } catch (e) { console.error("setUserAnimator:", e.message); } return; }
   const s = loadStore(); if (s.users[userId]) { s.users[userId].animator = !!val; saveStore(s); }
@@ -1132,6 +1132,24 @@ async function handleLogin(req, res) {
     const u2 = Object.assign({}, user, { _adminUnlocked: unlocked || !ADMIN_CODE });
     sendJson(res, 200, { user: publicUser(u2) });
   } catch (e) { sendJson(res, 500, { error: safeErr(e, "Erreur serveur.") }); }
+}
+// --- Démo pour les personnes du sondage : un compte jetable par clic, avec une parcelle fictive.
+// Rien de réel n'y est visible ; le code PIN est aléatoire et jamais montré, donc on ne peut pas
+// s'y reconnecter. Plafonds : 3 démos par heure et par adresse, DEMO_DAY_LIMIT par jour au total.
+const DEMO_DAY_LIMIT = parseInt(process.env.DEMO_DAY_LIMIT, 10) || 100;
+const DEMO_SESSION_S = 2 * 60 * 60;
+const DEMO_ZONE = { polygon: [[-6.6402, 4.7841], [-6.6371, 4.7843], [-6.6369, 4.7818], [-6.6400, 4.7815]] };
+function isDemoUser(u) { return !!(u && /^demo-[0-9a-f]+@planteur\.terravive$/.test(String(u.email || ""))); }
+async function handleDemo(req, res) {
+  if (!rateOk("demo-ip:" + clientIp(req), 3, 60 * 60 * 1000)) return sendJson(res, 429, { error: "Vous avez déjà ouvert plusieurs démos. Réessayez dans une heure." });
+  if (!rateOk("demo-all", DEMO_DAY_LIMIT, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "La démo est complète pour aujourd'hui. Réessayez demain." });
+  try {
+    const user = await createUser({ email: "demo-" + crypto.randomBytes(6).toString("hex") + "@planteur.terravive", name: "Visiteur démo", password: crypto.randomBytes(16).toString("hex"), region: "San-Pédro", profile: "cultivateur" });
+    await saveParcel({ id: newId(), user_id: user.id, name: "Champ de démonstration (fictif)", geom: JSON.stringify(DEMO_ZONE), created_at: new Date().toISOString() });
+    const token = await createSession(user.id);
+    res.setHeader("Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax${COOKIE_SECURE}; Max-Age=${DEMO_SESSION_S}`);
+    sendJson(res, 200, { ok: true, dest: "/planteur" });
+  } catch (e) { sendJson(res, 500, { error: safeErr(e, "La démo n'a pas pu démarrer. Réessayez.") }); }
 }
 async function handleLogout(req, res) { const t = parseCookies(req)[SESSION_COOKIE]; if (t) ADMIN_UNLOCKED.delete(t); await deleteSession(t); clearSessionCookie(res); sendJson(res, 200, { ok: true }); }
 async function handleMe(req, res) { sendJson(res, 200, { user: publicUser(await currentUser(req)) }); }
@@ -4417,6 +4435,7 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/auth/register") return handleRegister(req, res);
   if (req.method === "POST" && url === "/api/auth/login") return handleLogin(req, res);
   if (req.method === "POST" && url === "/api/auth/logout") return handleLogout(req, res);
+  if (req.method === "POST" && url === "/api/auth/demo") return handleDemo(req, res);
   if (req.method === "GET" && url === "/api/auth/me") return handleMe(req, res);
   if (req.method === "POST" && url === "/api/plan") return handlePlan(req, res);
   if (req.method === "GET" && url === "/api/plans") return handlePlansList(req, res);
