@@ -155,11 +155,13 @@ try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-m
   var $=function(id){ return document.getElementById(id); }, root=document.documentElement;
   var reduce=false; try{ reduce=matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
   var mode="login";
+  // Venu des tarifs (/connexion?plan=…) : après la connexion, retour à la formule choisie. Seul le nom de la formule est repris.
+  function planDest(){ var m=/[?&]plan=([a-z_]{2,20})(?:&|$)/.exec(location.search); return m ? "/abonnement?plan="+m[1] : null; }
 
   // Déjà connecté : directement vers son espace.
   fetch("/api/auth/me").then(function(r){ return r.json(); }).then(function(d){
     var u=d&&d.user; if(!u) return;
-    location.replace(u.profile==="client" ? "/boutique" : (u.phone ? "/planteur" : "/tableau"));
+    location.replace(u.profile==="client" ? "/boutique" : (planDest() || (u.phone ? "/planteur" : "/tableau")));
   }).catch(function(){});
 
   // Ouverture : le logo se dessine (~1,1 s), puis le ciel remonte et découvre le formulaire.
@@ -193,6 +195,7 @@ try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-m
   }
   // La pilule s'ouvre en cercle et couvre l'écran ; l'espace planteur prend le relais (même vert).
   function success(dest){
+    dest=planDest()||dest;
     try{ sessionStorage.setItem("trv-arrive","1"); }catch(e){}
     if(reduce){ location.href=dest; return; }
     var r=$("go").getBoundingClientRect(), b=document.createElement("div"); b.className="burst";

@@ -22,7 +22,7 @@ async function main() {
   const image = "data:image/jpeg;base64," + "A".repeat(400);
   const diag = (cookie) => req("POST", "/api/diagnostic", { cookie, json: { image } });
   const sub = async (cookie) => (await req("GET", "/api/abonnement", { cookie })).json;
-  const declare = (cookie, phone) => req("POST", "/api/abonnement/paiement", { cookie, json: { phone } });
+  const declare = (cookie, phone, plan) => req("POST", "/api/abonnement/paiement", { cookie, json: { phone, plan: plan || "premium" } });
   const decide = (cookie, id, approve) => req("POST", "/api/admin/payments/decide", { cookie, json: { id, approve } });
   try {
     const user = await account("planteur@test.ci"), other = await account("autre@test.ci"), admin = await account(ADMIN, { as: "admin", code: CODE });
@@ -31,8 +31,8 @@ async function main() {
     await t.test("la page s'affiche et le lien Wave porte le montant", async () => {
       assert.strictEqual((await req("GET", "/abonnement")).status, 200);
       const s = await sub(user);
-      assert.deepStrictEqual([s.remaining, s.price, s.unlimited], [5, 1000, false]);
-      assert.ok(/^https:\/\/pay\.wave\.com\/.*[?&]amount=1000$/.test(s.pay_link), s.pay_link);
+      assert.deepStrictEqual([s.remaining, s.plans.map((x) => x.id).join(), s.plans[0].price, s.unlimited], [5, "premium", 1000, false]);
+      assert.ok(/^https:\/\/pay\.wave\.com\/.*[?&]amount=1000$/.test(s.plans[0].pay_link), s.plans[0].pay_link);
     });
     await t.test("5 diagnostics passent, le 6e est refusé (402)", async () => {
       for (let i = 0; i < 5; i++) assert.strictEqual((await diag(user)).status, 200);
@@ -87,7 +87,29 @@ async function main() {
     await t.test("l'administrateur n'a pas de limite, la démo ne peut pas payer", async () => {
       assert.strictEqual((await sub(admin)).unlimited, true);
       const demo = cookieOf(await req("POST", "/api/auth/demo", { json: {} }));
-      assert.strictEqual((await sub(demo)).pay_link, null); assert.strictEqual((await declare(demo, "0700000000")).status, 400);
+      assert.strictEqual((await sub(demo)).plans[0].pay_link, null); assert.strictEqual((await declare(demo, "0700000000")).status, 400);
+    });
+    await t.test("les tarifs sont publics : gratuit, 1 000, 25 000 et 50 000 FCFA, chacun avec ses avantages", async () => {
+      const r = await req("GET", "/api/tarifs");
+      assert.deepStrictEqual(r.json.plans.map((x) => x.price), [0, 1000, 25000, 50000]);
+      assert.ok(r.json.plans.every((x) => x.benefits.length));
+      assert.ok((await req("GET", "/")).text.includes('id="tarifsGrid"'));
+    });
+    await t.test("l'animateur paie pour sa coopérative, au bon montant, et un planteur ne peut pas", async () => {
+      assert.strictEqual((await declare(other, "0700000000", "coop_grande")).status, 400);
+      assert.strictEqual((await declare(other, "0700000000", "gratuit")).status, 400);
+      const anim = await account("anim@test.ci");
+      await req("POST", "/api/admin/animator", { cookie: admin, json: { email: "anim@test.ci" } });
+      assert.strictEqual((await sub(anim)).plans.length, 0, "il faut d'abord une coopérative");
+      assert.strictEqual((await req("POST", "/api/coop/create", { cookie: anim, json: { name: "Coop test", region: "San-Pédro" } })).status, 200);
+      const s = await sub(anim);
+      assert.deepStrictEqual(s.plans.map((x) => [x.id, x.pay_link.split("amount=")[1]]), [["coop_petite", "25000"], ["coop_grande", "50000"]]);
+      assert.strictEqual((await declare(anim, "0700000000", "premium")).status, 400);
+      assert.strictEqual((await declare(anim, "0700000000", "coop_petite")).status, 200);
+      const p = (await pending())[0];
+      assert.deepStrictEqual([p.plan, p.amount_fcfa, p.coop_name, p.region], ["Petite coopérative", 25000, "Coop test", "San-Pédro"]);
+      await decide(admin, p.id, true);
+      assert.ok((await sub(anim)).until);
     });
   } finally { await srv.stop(); ai.close(); }
   process.exit(t.summary() ? 1 : 0);

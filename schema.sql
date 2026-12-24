@@ -451,12 +451,16 @@ create table if not exists trv_feedback (
 create index if not exists trv_feedback_idx on trv_feedback (user_id, created_at desc);
 alter table trv_feedback enable row level security;
 
--- Abonnement du planteur : paiements Wave déclarés, puis validés par l'administrateur
+-- Abonnements (planteur et coopérative) : paiements Wave déclarés, puis validés par l'administrateur
 create table if not exists trv_payments (
   id text primary key,
   user_id text not null,
   name text,
   contact text,
+  plan text not null,          -- premium | coop_petite | coop_grande
+  coop_id text,
+  coop_name text,
+  region text,
   amount_fcfa integer not null,
   method text not null default 'wave',
   payer_phone text,
@@ -465,5 +469,6 @@ create table if not exists trv_payments (
   decided_at timestamptz,
   expires_at timestamptz                       -- fin de l'abonnement si validé
 );
+create index if not exists trv_payments_coop_idx on trv_payments (coop_id);
 create index if not exists trv_payments_idx on trv_payments (user_id, created_at desc);
 alter table trv_payments enable row level security;

@@ -10,7 +10,7 @@
 const VERSION = "terravive-v54";
 const SHELL = [
   "/accueil", "/app", "/connexion", "/tableau", "/planteur", "/arduino", "/comprendre", "/conseiller", "/cooperative", "/diagnostic", "/distribution",
-  "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/logo.png", "/favicon-32.png", "/pwa.js", "/mobile.css", "/mobile.js", "/anims.css", "/anims.js", "/icons.js", "/residus.js", "/voice.js", "/retour.js", "/avis.js", "/elegant.css", "/elegant-tableau.css", "/fonts/fraunces-latin-full-normal.woff2", "/fonts/plus-jakarta-sans-latin-wght-normal.woff2"
+  "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/logo.png", "/favicon-32.png", "/pwa.js", "/mobile.css", "/mobile.js", "/anims.css", "/anims.js", "/icons.js", "/residus.js", "/voice.js", "/tarifs.js", "/retour.js", "/avis.js", "/elegant.css", "/elegant-tableau.css", "/fonts/fraunces-latin-full-normal.woff2", "/fonts/plus-jakarta-sans-latin-wght-normal.woff2"
 ];
 
 self.addEventListener("install", (e) => {

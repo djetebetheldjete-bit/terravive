@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Terravive — Abonnement</title>
-<meta name="description" content="Diagnostics photo illimités pour 1 000 FCFA par mois, avec paiement par Wave.">
+<meta name="description" content="Abonnements Terravive pour le planteur et la coopérative, payés avec Wave.">
 <style>
   :root{
     --leaf:#2E7D46; --deep:#174D2B; --sun:#C58A2A; --line:#dce6da;
@@ -96,11 +96,12 @@
 
   <main>
     <h1>Abonnement</h1>
-    <p class="lead">L'essentiel de Terravive est gratuit. L'abonnement est pour celui qui veut des diagnostics photo sans limite chaque mois.</p>
+    <p class="lead">L'essentiel de Terravive est gratuit. L'abonnement donne plus au planteur qui en a besoin, et des outils à la coopérative.</p>
     <div id="state" class="note" role="status">Chargement…</div>
 
+    <div id="plans" style="margin-top:14px;"></div>
     <div class="panel hidden" id="payPanel" style="margin-top:14px;">
-      <p class="price"><span id="price"></span> FCFA / mois</p>
+      <p class="price" id="price"></p>
       <p id="offer"></p>
       <ol class="steps">
         <li>Touchez « Payer avec Wave » et payez.</li>
@@ -117,31 +118,49 @@
       <p class="note">L'abonnement ne se renouvelle pas tout seul : vous payez seulement quand vous le voulez.</p>
     </div>
   </main>
+  <script src="/tarifs.js"></script>
   <script>
     const $=(id)=>document.getElementById(id);
     // Thème partagé
     (function(){ var sel=$("themeSel"); var t="nature"; try{ t=localStorage.getItem("trv-theme")||"nature"; }catch(e){} document.documentElement.setAttribute("data-theme",t); if(sel){ sel.value=t; sel.addEventListener("change",function(){ document.documentElement.setAttribute("data-theme",sel.value); try{ localStorage.setItem("trv-theme",sel.value); }catch(e){} }); } })();
 
     function box(id,cls,text){ $(id).className=cls; $(id).textContent=text; }
+    let D=null, chosen=null;
+    const wanted=new URLSearchParams(location.search).get("plan");
+    function choose(id,scroll){
+      chosen=D.plans.find(function(x){ return x.id===id; }); if(!chosen) return;
+      document.querySelectorAll(".tarif").forEach(function(c){ c.classList.toggle("on",c.id==="plan-"+id); });
+      $("price").textContent=chosen.price.toLocaleString("fr-FR")+" FCFA";
+      $("offer").textContent=chosen.name+(D.coop?" « "+D.coop+" »":"")+", pour "+D.days+" jours.";
+      $("waveLink").href=chosen.pay_link; box("msg","",""); $("payPanel").classList.remove("hidden");
+      if(scroll) $("payPanel").scrollIntoView({behavior:"smooth",block:"start"});
+    }
     async function load(){
       try{
-        const r=await fetch("/api/abonnement"); const d=await r.json();
-        if(r.status===401){ $("state").className="warn"; $("state").innerHTML='<a href="/connexion">Connectez-vous</a> pour vous abonner.'; return; }
+        const r=await fetch("/api/abonnement"); const d=D=await r.json();
+        $("payPanel").classList.add("hidden"); $("plans").innerHTML="";
+        if(r.status===401){
+          $("state").className="warn"; $("state").innerHTML='Connectez-vous ou créez votre compte pour vous abonner.';
+          const t=await (await fetch("/api/tarifs")).json(), w=t.plans.filter(function(x){ return x.id===wanted; });
+          trvTarifs($("plans"), w.length?w:t.plans.filter(function(x){ return x.price; }), function(x){ return "/connexion?plan="+encodeURIComponent(x.id); }, function(){ return "Se connecter"; }); return;
+        }
         if(!r.ok){ box("state","err",d.error); return; }
-        if(d.demo){ box("state","warn","Compte de démonstration : créez votre compte pour vous abonner. L'abonnement coûte "+d.price.toLocaleString("fr-FR")+" FCFA par mois, payé avec Wave."); return; }
-        if(d.pending){ $("payPanel").classList.add("hidden"); box("state","ok","Votre paiement est déclaré. Nous le vérifions, puis nous activons votre abonnement."); return; }
-        if(d.unlimited && !d.until){ box("state","ok","Votre compte a déjà les diagnostics illimités."); return; }
+        if(d.demo){ box("state","warn","Compte de démonstration : créez votre compte pour vous abonner."); return; }
+        if(d.pending){ box("state","ok","Votre paiement est déclaré ("+(d.pending_plan||"abonnement")+"). Nous le vérifions, puis nous activons votre abonnement."); return; }
+        if(!d.plans.length){ $("state").className="warn"; $("state").innerHTML='Créez d\'abord <a href="/cooperative">votre coopérative</a> : l\'abonnement est à son nom.'; return; }
+        const other=wanted && !d.plans.some(function(x){ return x.id===wanted; });
         if(d.until) box("state","ok","Abonnement actif jusqu'au "+new Date(d.until).toLocaleDateString("fr-FR")+". Si vous payez maintenant, il est prolongé de "+d.days+" jours.");
-        else box("state","warn","Diagnostics gratuits restants ce mois : "+d.remaining+" sur "+d.free+".");
-        $("price").textContent=d.price.toLocaleString("fr-FR");
-        $("offer").textContent="Diagnostics photo illimités pendant "+d.days+" jours.";
-        $("waveLink").href=d.pay_link; $("payPanel").classList.remove("hidden");
+        else if(d.audience==="coop") box("state","warn","Choisissez la formule de votre coopérative « "+d.coop+" ».");
+        else box("state","warn",(other?"Les formules coopérative sont réservées à l'animateur d'une coopérative. ":"")+"Diagnostics gratuits restants ce mois : "+d.remaining+" sur "+d.free+".");
+        trvTarifs($("plans"), d.plans);
+        document.querySelectorAll("[data-plan]").forEach(function(b){ b.addEventListener("click",function(){ choose(b.getAttribute("data-plan"),true); }); });
+        if(wanted && !other) choose(wanted,false); else if(d.plans.length===1) choose(d.plans[0].id,false);
       }catch(e){ box("state","err","Pas de connexion. Réessayez quand le réseau revient."); }
     }
     $("paidBtn").addEventListener("click",async function(){
       this.disabled=true;
       try{
-        const r=await fetch("/api/abonnement/paiement",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phone:$("phone").value})});
+        const r=await fetch("/api/abonnement/paiement",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:chosen&&chosen.id,phone:$("phone").value})});
         const d=await r.json();
         if(!r.ok) box("msg","err",d.error||"Déclaration impossible."); else await load();
       }catch(e){ box("msg","err","Pas de connexion. Réessayez quand le réseau revient."); }

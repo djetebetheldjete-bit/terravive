@@ -2026,7 +2026,7 @@ async function handleDiagnostic(req, res) {
   if (!API_KEY) return sendJson(res, 500, { error: "Clé IA manquante (ANTHROPIC_API_KEY)." });
   const user = await currentUser(req);
   if (!user) return sendJson(res, 401, { error: "Connectez-vous pour utiliser le diagnostic." });
-  if (!rateOk("diag:" + user.id, 40, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "Beaucoup de diagnostics aujourd'hui — reprenez un peu plus tard." });
+  if (!rateOk("diag:" + user.id, DIAG_DAY_MAX, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "Beaucoup de diagnostics aujourd'hui — reprenez un peu plus tard." });
   let p = {}; try { p = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
   let img = String(p.image || "");
   let media = "image/jpeg";
@@ -2151,16 +2151,33 @@ async function handleAdminCertDecide(req, res) {
 // Même principe que Bâtisseur : la personne paie avec le lien Wave, déclare son paiement, puis
 // l'administrateur vérifie dans son application Wave et valide. Aucune clé secrète n'est nécessaire.
 const WAVE_LINK = (process.env.WAVE_PAYMENT_LINK || "https://pay.wave.com/m/M_ci_JmZaF8F6GuC-/c/ci/").trim();
-const SUB_PRICE = Math.max(1, parseInt(process.env.SUB_PRICE_FCFA, 10) || 1000);   // FCFA par mois
 const SUB_DAYS = 30;
-const FREE_DIAG = 5;                                                              // diagnostics gratuits par mois
-function wavePayLink() { return WAVE_LINK + (WAVE_LINK.includes("?") ? "&" : "?") + "amount=" + SUB_PRICE; }
+const DIAG_DAY_MAX = 40;   // limite anti-abus, abonnés compris
+const FREE_DIAG = 5;       // diagnostics gratuits par mois
+// Formules : seule source des prix et des avantages (page d'accueil et page de paiement).
+// N'inscrire ici que des avantages qui existent déjà dans l'application.
+const PLANS = [
+  { id: "gratuit", audience: "planteur", name: "Planteur", who: "Pour commencer", price: 0, benefits: ["Itinéraire de culture, du sol jusqu'à la récolte", "Conseiller, par écrit ou à la voix", FREE_DIAG + " diagnostics photo par mois", "Parcelles sur la carte, vues par satellite", "Carnet de champ"] },
+  { id: "premium", audience: "planteur", name: "Planteur Premium", who: "Pour suivre ses cultures de près", price: 1000, benefits: ["Tout ce qui est gratuit", "Diagnostics photo illimités pendant " + SUB_DAYS + " jours (" + DIAG_DAY_MAX + " par jour au plus)", "Pas de renouvellement automatique"] },
+  { id: "coop_petite", audience: "coop", name: "Petite coopérative", who: "Pour les coopératives de petite taille", price: 25000, benefits: ["Suivi des membres et de leurs cultures", "Itinéraires et carnet remplis pour les membres", "Matériel partagé et réservations", "Achats groupés", "Stock, récoltes, ventes et qualité", "Carte des récoltes et des livraisons", "Bilan d'impact de la coopérative"] },
+  { id: "coop_grande", audience: "coop", name: "Grande coopérative", who: "Pour les coopératives d'envergure", price: 50000, benefits: ["Tous les outils de la petite coopérative", "Prévu pour plus de membres, de stock et de ventes à suivre"] }
+];
+const planById = (id) => PLANS.find((x) => x.id === id) || null;
+function wavePayLink(price) { return WAVE_LINK + (WAVE_LINK.includes("?") ? "&" : "?") + "amount=" + price; }
+function handlePlans(req, res) { sendJson(res, 200, { plans: PLANS, days: SUB_DAYS }); }
+// Qui paie quoi : l'animateur paie pour sa coopérative, les autres comptes paient l'offre planteur.
+async function payerContext(user) {
+  const m = await getMembership(user.id);
+  const coop = m && m.role === "animateur" ? await getCoopById(m.coop_id) : null;
+  const audience = coop || isAnimator(user) ? "coop" : "planteur";
+  return { audience, coop, plans: audience === "coop" && !coop ? [] : PLANS.filter((x) => x.price > 0 && x.audience === audience) };
+}
 async function listPayments(filter) {
   if (USE_DB) {
-    const q = (filter.user_id ? `&user_id=eq.${encodeURIComponent(filter.user_id)}` : "") + (filter.status ? `&status=eq.${encodeURIComponent(filter.status)}` : "") + (filter.id ? `&id=eq.${encodeURIComponent(filter.id)}` : "");
+    const q = (filter.user_id ? `&user_id=eq.${encodeURIComponent(filter.user_id)}` : "") + (filter.coop_id ? `&coop_id=eq.${encodeURIComponent(filter.coop_id)}` : "") + (filter.status ? `&status=eq.${encodeURIComponent(filter.status)}` : "") + (filter.id ? `&id=eq.${encodeURIComponent(filter.id)}` : "");
     return (await sb(`/trv_payments?select=*${q}&order=created_at.desc&limit=200`)) || [];
   }
-  return (loadStore().payments || []).filter((x) => (!filter.user_id || x.user_id === filter.user_id) && (!filter.status || x.status === filter.status) && (!filter.id || x.id === filter.id))
+  return (loadStore().payments || []).filter((x) => (!filter.user_id || x.user_id === filter.user_id) && (!filter.coop_id || x.coop_id === filter.coop_id) && (!filter.status || x.status === filter.status) && (!filter.id || x.id === filter.id))
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 async function addPayment(rec) {
@@ -2184,16 +2201,20 @@ async function diagUsedThisMonth(userId) {
   return (loadStore().questions || []).filter((q) => q.user_id === userId && q.created_at >= since && String(q.question).startsWith("[photo]")).length;
 }
 async function subscriptionState(user) {
-  if (isAnimator(user)) return { unlimited: true, until: null, used: 0, pending: false };
-  const pays = await listPayments({ user_id: user.id });
-  const until = activeUntil(pays);
-  return { unlimited: !!until, until, used: until ? 0 : await diagUsedThisMonth(user.id), pending: pays.some((x) => x.status === "en_attente") };
+  if (isAnimator(user)) return { unlimited: true, until: null, used: 0 };
+  const until = activeUntil((await listPayments({ user_id: user.id })).filter((x) => x.plan === "premium"));
+  return { unlimited: !!until, until, used: until ? 0 : await diagUsedThisMonth(user.id) };
 }
 async function handleSubGet(req, res) {
   const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour voir votre abonnement." });
   try {
-    const st = await subscriptionState(user);
-    sendJson(res, 200, Object.assign(st, { free: FREE_DIAG, remaining: st.unlimited ? null : Math.max(0, FREE_DIAG - st.used), price: SUB_PRICE, days: SUB_DAYS, demo: isDemoUser(user), pay_link: isDemoUser(user) ? null : wavePayLink() }));
+    const st = await subscriptionState(user), ctx = await payerContext(user), demo = isDemoUser(user);
+    const pays = await listPayments(ctx.coop ? { coop_id: ctx.coop.id } : { user_id: user.id });
+    const wait = pays.find((x) => x.status === "en_attente");
+    if (ctx.audience === "coop") st.until = activeUntil(pays);
+    sendJson(res, 200, Object.assign(st, { free: FREE_DIAG, remaining: st.unlimited ? null : Math.max(0, FREE_DIAG - st.used), days: SUB_DAYS, demo, audience: ctx.audience, coop: ctx.coop ? ctx.coop.name : null,
+      pending: !!wait, pending_plan: wait && planById(wait.plan) ? planById(wait.plan).name : null,
+      plans: ctx.plans.map((x) => Object.assign({}, x, { pay_link: demo ? null : wavePayLink(x.price) })) }));
   } catch (e) { console.error("abonnement (exécutez schema.sql) :", e.message); sendJson(res, 503, { error: "L'abonnement est indisponible pour le moment. Réessayez plus tard, avant de payer." }); }
 }
 async function handleSubDeclare(req, res) {
@@ -2202,16 +2223,20 @@ async function handleSubDeclare(req, res) {
   let p = {}; try { p = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
   const phone = String(p.phone || "").replace(/[^0-9]/g, "");
   if (phone.length < 8 || phone.length > 15) return sendJson(res, 400, { error: "Indiquez le numéro Wave qui a payé." });
-  if (!rateOk("pay:" + user.id, 5, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "Trop de déclarations aujourd'hui. Réessayez demain." });
   try {
-    if ((await listPayments({ user_id: user.id, status: "en_attente" })).length) return sendJson(res, 200, { ok: true, already: true });
-    await addPayment({ id: newId(), user_id: user.id, name: user.name || null, contact: isPlanteurPhone(user) ? String(user.email).split("@")[0] : user.email, amount_fcfa: SUB_PRICE, method: "wave", payer_phone: phone, status: "en_attente", created_at: new Date().toISOString(), decided_at: null, expires_at: null });
+    const ctx = await payerContext(user), plan = ctx.plans.find((x) => x.id === p.plan);
+    if (!plan) return sendJson(res, 400, { error: "Cette formule ne correspond pas à votre compte." });
+    if (!rateOk("pay:" + user.id, 5, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "Trop de déclarations aujourd'hui. Réessayez demain." });
+    if ((await listPayments(Object.assign({ status: "en_attente" }, ctx.coop ? { coop_id: ctx.coop.id } : { user_id: user.id }))).length) return sendJson(res, 200, { ok: true, already: true });
+    // Le montant vient de la formule, jamais du navigateur.
+    await addPayment({ id: newId(), user_id: user.id, name: user.name || null, contact: isPlanteurPhone(user) ? String(user.email).split("@")[0] : user.email, plan: plan.id, coop_id: ctx.coop ? ctx.coop.id : null, coop_name: ctx.coop ? ctx.coop.name : null, region: (ctx.coop && ctx.coop.region) || user.region || null,
+      amount_fcfa: plan.price, method: "wave", payer_phone: phone, status: "en_attente", created_at: new Date().toISOString(), decided_at: null, expires_at: null });
     sendJson(res, 200, { ok: true });
   } catch (e) { console.error("paiement (exécutez schema.sql) :", e.message); sendJson(res, 503, { error: "Votre déclaration n'a pas pu être enregistrée. Réessayez dans un moment." }); }
 }
 async function handleAdminPayments(req, res) {
   const u = await currentUser(req); if (!isAdmin(u)) return sendJson(res, 403, { error: "Réservé à l'administrateur." });
-  try { sendJson(res, 200, { payments: (await listPayments({ status: "en_attente" })).map((x) => ({ id: x.id, name: x.name, contact: x.contact, amount_fcfa: x.amount_fcfa, payer_phone: x.payer_phone, created_at: x.created_at })) }); }
+  try { sendJson(res, 200, { payments: (await listPayments({ status: "en_attente" })).map((x) => ({ id: x.id, name: x.name, contact: x.contact, plan: (planById(x.plan) || {}).name || x.plan, coop_name: x.coop_name, region: x.region, amount_fcfa: x.amount_fcfa, payer_phone: x.payer_phone, created_at: x.created_at })) }); }
   catch (e) { console.error("paiements (exécutez schema.sql) :", e.message); sendJson(res, 503, { error: "Paiements indisponibles pour le moment." }); }
 }
 async function handleAdminPaymentDecide(req, res) {
@@ -2221,7 +2246,7 @@ async function handleAdminPaymentDecide(req, res) {
   try {
     const x = (await listPayments({ id: String(p.id || "-") }))[0]; if (!x) return sendJson(res, 404, { error: "Paiement introuvable." });
     const now = new Date(); let expires = null;
-    if (p.approve) { const cur = activeUntil(await listPayments({ user_id: x.user_id })); expires = new Date((cur ? new Date(cur).getTime() : now.getTime()) + SUB_DAYS * 86400000).toISOString(); }
+    if (p.approve) { const cur = activeUntil(x.coop_id ? await listPayments({ coop_id: x.coop_id }) : (await listPayments({ user_id: x.user_id })).filter((y) => y.plan === x.plan)); expires = new Date((cur ? new Date(cur).getTime() : now.getTime()) + SUB_DAYS * 86400000).toISOString(); }
     if (!(await decidePayment(x.id, { status: p.approve ? "valide" : "refuse", decided_at: now.toISOString(), expires_at: expires }))) return sendJson(res, 409, { error: "Ce paiement est déjà traité." });
     sendJson(res, 200, { ok: true, expires_at: expires });
   } catch (e) { console.error("paiement :", e.message); sendJson(res, 503, { error: "Action impossible pour le moment." }); }
@@ -4414,6 +4439,7 @@ const CLIENT_BLOCKED_PAGES = new Set([
 function clientApiAllowed(url) {
   if (url === "/api/health") return true;
   if (url.startsWith("/api/auth/")) return true;      // s'identifier / se déconnecter / /me
+  if (url === "/api/tarifs") return true;              // prix affichés sur la page d'accueil
   if (url === "/api/shop/products") return true;       // produits de la boutique
   if (url.startsWith("/api/stock/public/")) return true; // catalogue public (déjà protégé à part)
   return false;
@@ -4605,6 +4631,7 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/admin/animator-requests/decide") return handleAdminAnimDecide(req, res);
   if (req.method === "GET" && url === "/api/animator/request") return handleAnimRequestGet(req, res);
   if (req.method === "POST" && url === "/api/animator/request") return handleAnimRequestCreate(req, res);
+  if (req.method === "GET" && url === "/api/tarifs") return handlePlans(req, res);
   if (req.method === "GET" && url === "/api/abonnement") return handleSubGet(req, res);
   if (req.method === "POST" && url === "/api/abonnement/paiement") return handleSubDeclare(req, res);
   if (req.method === "GET" && url === "/api/admin/payments") return handleAdminPayments(req, res);
