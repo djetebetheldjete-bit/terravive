@@ -2562,9 +2562,11 @@ async function handlePlanetTile(req, res, rest) {
   const m = /^([A-Za-z0-9_]{6,80})\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/.exec(rest || "");
   if (!m || !PLANET_KEY) { res.writeHead(404); return res.end(); }
   if (!rateOk("ptile:" + user.id, 4000, 24 * 60 * 60 * 1000)) { res.writeHead(429); return res.end(); }
-  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]);
+  // Le service de tuiles Planet accepte la clé en paramètre « api_key » (en plus de l'en-tête) : la requête part du serveur, la clé n'est jamais vue par le navigateur.
+  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]) + (PLANET_TILE_URL.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(PLANET_KEY);
   const r = await planetFetch(url, {}, 15000);
   if (r.status !== 200) {
+    console.error("Tuile Planet refusée : HTTP " + r.status + " (z" + m[2] + ")");
     if (r.status === 401 || r.status === 403 || r.status === 429 || r.status === 0 || r.status >= 500) { IMG_SWITCH.fail("planet", r.status); imgFailAlert("planet", r.status, IMG.failureReason(r.status)); }
     res.writeHead(r.status === 404 ? 404 : 502); return res.end();
   }
