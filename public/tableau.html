@@ -6,10 +6,7 @@
 <title>Terravive — Tableau de bord</title>
 <meta name="description" content="Tableau de bord Terravive : météo, humidité du sol, capteurs de votre parcelle, plans et projets — en un coup d'œil.">
 <link rel="canonical" href="https://terravive.onrender.com/tableau">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <style>
   /* ===== Thèmes (modes modifiables) ===== */
   :root{
@@ -227,6 +224,36 @@
   .durbar{ height:12px; border-radius:999px; background:var(--surface2); border:1px solid var(--line); overflow:hidden; }
   .durbar>span{ display:block; height:100%; border-radius:999px; transition:width .5s ease; }
   .durtag{ font-size:.72rem; font-weight:700; padding:2px 9px; border-radius:20px; color:#fff; }
+
+/* v9 — tableau de bord en 4 onglets, plus simple */
+.ttabs{position:sticky;top:0;z-index:30;display:flex;gap:6px;margin:4px 0 16px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.05);overflow-x:auto;scrollbar-width:none}
+.ttabs::-webkit-scrollbar{display:none}
+.ttabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.95rem;padding:11px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;min-height:44px}
+.ttabs button svg,.ttabs button [data-ico] svg{width:19px;height:19px}
+.ttabs button[aria-selected="true"]{background:var(--leaf);color:#fff}
+.ttabs button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media(max-width:860px){.ttabs{top:var(--trv-top,58px);margin:0 -2px 12px}.ttabs button{font-size:.86rem;padding:10px 10px;gap:6px}.ttabs button svg{width:17px;height:17px}}
+@media(max-width:400px){.ttabs button{flex:1 1 0;flex-direction:column;gap:2px;font-size:.74rem;padding:8px 4px}}
+#board.tabbed[data-ttab="jour"] [data-tab]:not([data-tab="jour"]),#board.tabbed[data-ttab="parcelles"] [data-tab]:not([data-tab="parcelles"]),#board.tabbed[data-ttab="carnet"] [data-tab]:not([data-tab="carnet"]),#board.tabbed[data-ttab="outils"] [data-tab]:not([data-tab="outils"]){display:none!important}
+#board.tabbed .grid.cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:0}
+#board.tabbed .grid.cols>div{display:contents}
+#board.tabbed .grid.cols .card,#board.tabbed .grid.cols .tipbar{margin-top:0}
+#board.tabbed .grid.cols .tw{grid-column:1/-1}
+#board.tabbed>.wide{margin-top:16px}
+@media(max-width:860px){#board.tabbed .grid.cols{grid-template-columns:1fr}}
+.steps3{margin:6px 0 0;padding-left:20px;line-height:1.55}.steps3 li{margin:2px 0}
+.startg{border-color:var(--leaf);margin-bottom:16px}
+.startg h2{margin:0 0 4px}
+.startg .bar{height:8px;border-radius:8px;background:var(--surface2);overflow:hidden;margin:10px 0 12px}.startg .bar i{display:block;height:100%;background:var(--leaf);border-radius:8px}
+.startg ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.startg li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.startg li .n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid var(--leaf);color:var(--leaf)}
+.startg li.done .n{background:var(--leaf);color:#fff}
+.startg li.done b{text-decoration:line-through;opacity:.6}
+.startg li .t{flex:1;min-width:0}.startg li .t small{display:block;color:var(--muted)}
+.startg li .btn{flex:none}
+#board.tabbed #quickCard{order:-1}
+@media(max-width:520px){.startg li{flex-wrap:wrap}.startg li .btn{flex:1 1 100%;justify-content:center;margin-left:42px}}
 /* v8.3 — facilité d'usage : mode simple, écran « Aujourd'hui », mesures du terrain */
 html.simple .adv{display:none!important}
 .today{border-left:5px solid var(--leaf);margin-bottom:16px}
@@ -327,9 +354,16 @@ html.simple .adv{display:none!important}
     <div id="authNote" style="display:none;" class="card">Connectez-vous pour voir votre tableau de bord. <a href="/app" style="color:var(--leaf);font-weight:600;">Ouvrir la page de connexion</a></div>
 
     <div id="board" style="display:none;">
-      <div class="card today" id="todayCard" style="display:none;">
+      <nav class="ttabs" id="ttabs" role="tablist" aria-label="Sections du tableau de bord">
+        <button type="button" role="tab" data-t="jour" data-tour="1" data-tour-title="Aujourd'hui" data-tour-text="Ce qu'il y a à faire aujourd'hui, la météo et les alertes de vos champs."><span data-ico="check"></span>Aujourd'hui</button>
+        <button type="button" role="tab" data-t="parcelles" data-tour="2" data-tour-title="Mes parcelles" data-tour-text="Dessinez votre champ sur la carte, puis voyez son sol, son climat et la santé des plantes."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Mes parcelles</button>
+        <button type="button" role="tab" data-t="carnet" data-tour="3" data-tour-title="Carnet" data-tour-text="Notez ce que vous faites (arrosage, compost, récolte…) : c'est ce qui prouve vos résultats."><span data-ico="notebook"></span>Carnet</button>
+        <button type="button" role="tab" data-t="outils" data-tour="4" data-tour-title="Outils" data-tour-text="Plan de culture, conseiller, diagnostic photo, capteur, coopérative : tout le reste est ici."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Outils</button>
+      </nav>
+      <div class="card startg" data-tab="jour" id="startGuide" style="display:none;"></div>
+      <div data-tab="jour" class="card today" id="todayCard" style="display:none;">
         <div class="todayhead">
-          <h2 class="ct" style="margin:0;" data-tour="1" data-tour-title="Votre journée" data-tour-text="L'essentiel du jour : ce qu'il y a à faire, les alertes et la météo, en un coup d'œil."><span data-ico="check"></span>Aujourd'hui</h2>
+          <h2 class="ct" style="margin:0;"><span data-ico="check"></span>Aujourd'hui</h2>
           <select class="sel" id="todayParcel" aria-label="Parcelle"></select>
         </div>
         <div id="todayDay" class="todayday"></div>
@@ -342,24 +376,24 @@ html.simple .adv{display:none!important}
         <div id="todayQueue" class="muted" style="font-size:.84rem;margin-top:6px;"></div>
       </div>
       <!-- Tuiles KPI -->
-      <div class="grid kpis">
+      <div class="grid kpis" data-tab="jour">
         <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c3.6 4.6 6 7.7 6 10.8a6 6 0 0 1-12 0c0-3.1 2.4-6.2 6-10.8z"/></svg></div><div class="lab">Humidité du sol</div><div class="val" id="kSoil">—</div><div class="meta" id="kSoilMeta">en attente du capteur</div></div>
         <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0z"/></svg></div><div class="lab">Température</div><div class="val" id="kTemp">—</div><div class="meta" id="kTempMeta">capteur ou météo</div></div>
         <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V6a2 2 0 0 1 2-2h11l3 3v12.5"/><path d="M8 9h7M8 13h9"/></svg></div><div class="lab">Itinéraires créés</div><div class="val" id="kPlans">0</div><div class="meta">plans de culture</div></div>
-        <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="9" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg></div><div class="lab">Projets Arduino</div><div class="val" id="kDev">0</div><div class="meta">montages générés</div></div>
+        <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="9" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg></div><div class="lab">Parcelles</div><div class="val" id="kDev">0</div><div class="meta">enregistrées</div></div>
       </div>
 
       <div class="grid cols">
         <!-- Colonne principale -->
         <div>
-          <div class="card" id="adminQCard" style="display:none;border-color:var(--sun);">
+          <div data-tab="outils" class="card" id="adminQCard" style="display:none;border-color:var(--sun);">
             <h2 class="ct">Espace formateur — questions des cultivateurs</h2>
             <div class="muted">Ce que les cultivateurs demandent au conseiller, pour repérer les incompréhensions fréquentes et y répondre (formation, itinéraires, FAQ).</div>
             <div id="adminQThemes" class="section-gap"></div>
             <div id="adminQRecent" class="section-gap"></div>
           </div>
 
-          <div class="card" id="adminACard" style="display:none;border-color:var(--sun);">
+          <div data-tab="outils" class="card" id="adminACard" style="display:none;border-color:var(--sun);">
             <h2 class="ct">Propriétaire — animateurs désignés</h2>
             <div class="muted">Vous seul accordez le statut d'<b>animateur</b> (droit de créer et d'animer une coopérative). La personne doit déjà avoir un compte Terravive.</div>
             <div class="row" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -373,7 +407,7 @@ html.simple .adv{display:none!important}
             <div id="certReqList" class="section-gap"></div>
           </div>
 
-          <div class="card" id="certCard" style="display:none;border-color:var(--leaf);">
+          <div data-tab="outils" class="card" id="certCard" style="display:none;border-color:var(--leaf);">
             <h2 class="ct">Devenir cultivateur certifié</h2>
             <div class="muted">Si vous maîtrisez Terravive, demandez votre certification. Une fois <b>approuvé par l'administrateur</b>, vous gérez votre propre stock en autonomie, sans passer par un animateur.</div>
             <div id="certStatus" class="section-gap muted">—</div>
@@ -381,9 +415,9 @@ html.simple .adv{display:none!important}
           </div>
 
 
-          <div class="card">
-            <h2 class="ct" data-tour="2" data-tour-title="Votre parcelle" data-tour-text="Analyse du sol par satellite et suivi de vos capteurs, pour mieux décider.">Ma parcelle — surveillance satellite</h2>
-            <div class="muted" id="mapSub">Repérez votre champ (recherche ou GPS), puis dessinez votre parcelle (outil rectangle ou polygone, en haut à gauche de la carte) et lancez une analyse satellite via Vertea.</div>
+          <div class="card tw" data-tab="parcelles" id="mapCard">
+            <h2 class="ct">Mon champ sur la carte</h2>
+            <ol class="muted steps3" id="mapSub"><li>Cherchez votre village, ou touchez « Ma position » au bord du champ.</li><li>Dessinez le contour du champ avec l'outil en haut à gauche de la carte (carré ou forme libre).</li><li>Donnez-lui un nom et touchez « Enregistrer ».</li></ol>
             <div class="maprow" style="margin-top:10px;">
               <input id="placeSearch" aria-label="Rechercher un lieu" class="sel" style="flex:1;min-width:150px;" placeholder="Rechercher un lieu (village, ville…)">
               <button class="btn" id="btnSearch" type="button">Aller</button>
@@ -395,7 +429,7 @@ html.simple .adv{display:none!important}
               <datalist id="vCultureList">
                 <option value="Tomate"></option><option value="Concombre"></option><option value="Piment"></option><option value="Poivron"></option><option value="Laitue"></option><option value="Chou"></option><option value="Carotte"></option><option value="Oignon"></option><option value="Aubergine"></option><option value="Gombo"></option><option value="Épinard"></option><option value="Courgette"></option><option value="Pastèque"></option><option value="Melon"></option><option value="Haricot vert"></option><option value="Arachide"></option><option value="Niébé"></option><option value="Soja"></option><option value="Sésame"></option><option value="Maïs"></option><option value="Maïs doux"></option><option value="Riz"></option><option value="Sorgho"></option><option value="Mil"></option><option value="Manioc"></option><option value="Igname"></option><option value="Patate douce"></option><option value="Pomme de terre"></option><option value="Taro"></option><option value="Gingembre"></option><option value="Coton"></option><option value="Canne à sucre"></option><option value="Banane plantain"></option><option value="Ananas"></option><option value="Cacao"></option><option value="Café"></option><option value="Palmier à huile"></option><option value="Hévéa"></option><option value="Anacarde"></option><option value="Mangue"></option><option value="Papaye"></option><option value="Agrumes"></option>
               </datalist>
-              <button class="btn primary" id="btnNdvi" type="button">Santé (NDVI)</button>
+              <button class="btn primary" id="btnNdvi" type="button" title="Indice de végétation mesuré par satellite (NDVI)">Santé des plantes</button>
               <button class="btn" id="btnEau" type="button">Besoin en eau</button>
               <button class="btn" id="btnPlant" type="button">Quoi planter&nbsp;?</button>
             </div>
@@ -410,7 +444,7 @@ html.simple .adv{display:none!important}
 
 
 
-          <div class="tipbar">
+          <div data-tab="jour" class="tipbar">
             <span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 4 10.5c-.7.7-1 1.2-1 2.5H9c0-1.3-.3-1.8-1-2.5A6 6 0 0 1 12 3z"/></svg></span>
             <div><b id="tipTitle">Petit à petit, le sol vit mieux.</b><div class="muted" id="tipText">Arrosez tôt le matin ou en soirée pour limiter l'évaporation.</div></div>
           </div>
@@ -418,7 +452,7 @@ html.simple .adv{display:none!important}
 
         <!-- Colonne latérale -->
         <div id="rightCol">
-          <div class="card">
+          <div class="card" data-tab="jour">
             <div class="maprow" style="justify-content:space-between;margin-top:0;">
               <h2 class="ct" style="margin:0;">Météo</h2>
               <button class="btn" id="gpsWx" type="button" style="padding:7px 11px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> Ma position</button>
@@ -428,9 +462,9 @@ html.simple .adv{display:none!important}
             <div class="wx-days" id="wxDays"></div>
           </div>
 
-          <div class="card section-gap">
-            <h2 class="ct">Ma station connectée</h2>
-            <div class="muted">La clé secrète que votre carte (ESP32) utilise pour envoyer ses mesures. Ne la partagez pas.</div>
+          <div class="card section-gap" data-tab="outils">
+            <h2 class="ct">Capteur dans le champ <span class="muted" style="font-weight:500;font-size:.8rem;">(facultatif)</span></h2>
+            <div class="muted">Si vous avez un boîtier de mesure (carte ESP32), voici sa clé secrète. Ne la partagez pas. Pas de boîtier ? Vous pouvez noter vos mesures à la main dans « Mes parcelles ».</div>
             <div class="keybox"><span id="keyText">••••••••••••</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn" id="revealBtn" type="button">Afficher</button>
@@ -440,13 +474,13 @@ html.simple .adv{display:none!important}
             <div class="muted section-gap">Téléchargez le programme déjà pré-rempli avec votre clé, mettez votre Wi-Fi, et téléversez-le sur une carte ESP32.</div>
           </div>
 
-          <div class="card section-gap">
-            <h2 class="ct">Dernières mesures de la parcelle</h2>
+          <div class="card section-gap" data-tab="parcelles">
+            <h2 class="ct">Mesures du champ</h2>
             <div class="grid kpis" style="margin-top:12px;grid-template-columns:repeat(4,1fr);gap:10px;" id="liveRow">
               <div class="tile" style="box-shadow:none;"><div class="lab">Sol</div><div class="val" id="lSoil" style="font-size:1.4rem;">—</div></div>
               <div class="tile" style="box-shadow:none;"><div class="lab">Air (temp.)</div><div class="val" id="lTemp" style="font-size:1.4rem;">—</div></div>
               <div class="tile" style="box-shadow:none;"><div class="lab">Air (humid.)</div><div class="val" id="lHum" style="font-size:1.4rem;">—</div></div>
-              <div class="tile" style="box-shadow:none;"><div class="lab">Cuve</div><div class="val" id="lLevel" style="font-size:1.4rem;">—</div></div>
+              <div class="tile" style="box-shadow:none;"><div class="lab">Réserve d'eau</div><div class="val" id="lLevel" style="font-size:1.4rem;">—</div></div>
             </div>
             <div id="liveAlert"></div>
             <details id="manualBox" style="margin-top:10px;"><summary style="cursor:pointer;font-weight:700;color:var(--leaf);"><span data-ico="pencil"></span> Saisir une mesure à la main (sans capteur)</summary>
@@ -466,13 +500,13 @@ html.simple .adv{display:none!important}
               <button class="btn" id="clearMeas" type="button" style="display:none;">Effacer mes mesures</button>
             </div>
           </div>
-          <div class="card section-gap">
-            <h2 class="ct">Humidité du sol — tendance</h2>
+          <div class="card section-gap" data-tab="parcelles">
+            <h2 class="ct">Humidité du sol (courbe)</h2>
             <div class="muted" id="chartSub">En attente des premières mesures de votre capteur.</div>
-            <div class="chartwrap section-gap" id="chartWrap"><div class="muted" style="padding:30px 0;text-align:center;" id="chartEmpty">Aucune mesure pour l'instant. Branchez votre station (voir « Ma station » à droite).</div></div>
+            <div class="chartwrap section-gap" id="chartWrap"><div class="muted" style="padding:30px 0;text-align:center;" id="chartEmpty">Aucune mesure pour l'instant. Notez une mesure à la main (« Mesures du champ ») ou branchez un capteur (onglet « Outils »).</div></div>
           </div>
-          <div class="card section-gap">
-            <h2 class="ct" data-tour="3" data-tour-title="Accès rapide" data-tour-text="Créer un plan, poser une question, diagnostiquer une plante ou gérer votre coopérative.">Accès rapide</h2>
+          <div class="card section-gap" data-tab="outils" id="quickCard">
+            <h2 class="ct">Outils</h2>
             <div class="list">
               <a href="/app"><span>Nouveau plan de culture</span><span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
               <a href="/arduino" class="adv"><span>Nouveau projet d'automatisation</span><span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
@@ -484,20 +518,10 @@ html.simple .adv{display:none!important}
           </div>
         </div>
       </div>
-        <div id="soilOut" class="wide section-gap"></div>
-        <div id="ficheOut" class="wide section-gap"></div>
-        <div id="climateOut" class="wide section-gap"></div>
-          <div class="card wide section-gap" id="resCard">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;"><h2 class="ct" style="margin:0;"><span data-ico="recycle"></span>Valoriser mes résidus</h2><span class="muted" style="font-size:.82rem;">Tiges, pailles, fumier, cabosses : ce sont des ressources. Choisissez ce que vous avez, Terravive vous indique quoi en faire.</span></div>
-            <div class="resgrid">
-              <label class="muted" style="font-size:.8rem;">J'ai…<select class="sel" id="resPick" style="width:100%;margin-top:4px;"></select></label>
-              <div class="respanel" id="resPanel" aria-live="polite"></div>
-            </div>
-            <details id="resRules"><summary>Les règles d'un bon tas de compost</summary><ul class="rescare" id="resRulesList" style="margin-top:8px;"></ul></details>
-            <details id="resGerm"><summary>Mon compost est-il mûr ? Le test de germination</summary><div id="resGermBody"></div></details>
-            <div class="muted" id="resSource" style="font-size:.74rem;margin-top:12px;"></div>
-          </div>
-          <div class="card wide section-gap" id="logCard">
+        <div data-tab="parcelles" id="soilOut" class="wide section-gap"></div>
+        <div data-tab="parcelles" id="ficheOut" class="wide section-gap"></div>
+        <div data-tab="parcelles" id="climateOut" class="wide section-gap"></div>
+          <div data-tab="carnet" class="card wide section-gap" id="logCard">
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;"><h2 class="ct" style="margin:0;"><span data-ico="notebook"></span>Carnet de champ</h2><span class="muted" style="font-size:.82rem;">Notez ce que vous faites et ce que vous récoltez : c'est ce qui prouve les résultats.</span></div>
             <div id="logEmpty" class="muted section-gap" style="display:none;">Enregistrez d'abord une parcelle sur la carte pour tenir son carnet.</div>
             <div id="logBody" style="display:none;">
@@ -535,7 +559,17 @@ html.simple .adv{display:none!important}
               <div id="impactBox" style="display:none;"></div>
             </div>
           </div>
-          <div class="card wide section-gap adv" id="durCard">
+          <div data-tab="carnet" class="card wide section-gap" id="resCard">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;"><h2 class="ct" style="margin:0;"><span data-ico="recycle"></span>Valoriser mes résidus</h2><span class="muted" style="font-size:.82rem;">Tiges, pailles, fumier, cabosses : ce sont des ressources. Choisissez ce que vous avez, Terravive vous indique quoi en faire.</span></div>
+            <div class="resgrid">
+              <label class="muted" style="font-size:.8rem;">J'ai…<select class="sel" id="resPick" style="width:100%;margin-top:4px;"></select></label>
+              <div class="respanel" id="resPanel" aria-live="polite"></div>
+            </div>
+            <details id="resRules"><summary>Les règles d'un bon tas de compost</summary><ul class="rescare" id="resRulesList" style="margin-top:8px;"></ul></details>
+            <details id="resGerm"><summary>Mon compost est-il mûr ? Le test de germination</summary><div id="resGermBody"></div></details>
+            <div class="muted" id="resSource" style="font-size:.74rem;margin-top:12px;"></div>
+          </div>
+          <div data-tab="outils" class="card wide section-gap adv" id="durCard">
             <h2 class="ct">Indice de durabilité de mon exploitation</h2>
             <div class="muted">Auto-évaluation inspirée du cadre des agrosystèmes durables — trois piliers : environnemental, économique, social. Répondez en quelques clics ; si vous avez lancé la Santé (NDVI), elle est prise en compte automatiquement. <a href="/comprendre" style="color:var(--leaf);font-weight:600;">Comprendre les notions</a></div>
             <div id="durForm" class="section-gap"></div>
@@ -666,10 +700,8 @@ html.simple .adv{display:none!important}
     const now=new Date();
     $("hello").textContent="Bonjour"+(d.user&&d.user.name?" "+d.user.name:"");
     $("subline").textContent=now.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+(d.user&&d.user.region?" · "+d.user.region:"");
-    $("sideFoot").textContent=(d.user&&d.user.name?d.user.name:"") ;
     // KPI
     $("kPlans").textContent=d.counts.plans;
-    $("kDev").textContent=d.counts.devices;
     const L=d.latest;
     if(L&&L.soil!=null){ $("kSoil").textContent=L.soil+"%"; $("kSoilMeta").textContent="dernière mesure du capteur"; }
     // Température : capteur sinon météo
@@ -1433,8 +1465,19 @@ html.simple .adv{display:none!important}
     else if(sv.polygon){ layer=L.polygon(sv.polygon.map(p=>[p[1],p[0]]), {color:'#C58A2A',weight:2,fill:false}); }
     if(layer){ drawGroup.addLayer(layer); zoneActive=sv; try{MAP.fitBounds(layer.getBounds());}catch(e){} showControls(); }
   }
+  // La carte (Leaflet, ~200 Ko) n'est téléchargée que lorsque l'onglet « Mes parcelles » s'ouvre.
+  let pendingMapD=null, leafletLoading=false;
+  function loadLeaflet(){
+    if(window.L&&L.Control&&L.Control.Draw){ if(pendingMapD){ const d=pendingMapD; pendingMapD=null; initParcelMap(d); } return; }
+    if(leafletLoading) return; leafletLoading=true;
+    const base="https://cdnjs.cloudflare.com/ajax/libs/";
+    ["leaflet/1.9.4/leaflet.min.css","leaflet.draw/1.0.4/leaflet.draw.css"].forEach(function(h){ const l=document.createElement("link"); l.rel="stylesheet"; l.href=base+h; document.head.appendChild(l); });
+    function js(src,cb){ const s=document.createElement("script"); s.src=base+src; s.onload=cb; s.onerror=function(){ leafletLoading=false; const m=$("mapSub"); if(m) m.textContent="La carte n'a pas pu se charger (connexion). Réessayez en rouvrant l'onglet."; }; document.head.appendChild(s); }
+    js("leaflet/1.9.4/leaflet.min.js",function(){ js("leaflet.draw/1.0.4/leaflet.draw.js",function(){ leafletLoading=false; if(pendingMapD){ const d=pendingMapD; pendingMapD=null; initParcelMap(d); } }); });
+  }
   function initParcelMap(d){
-    if(MAP || !window.L){ return; }
+    if(MAP) return;
+    if(!(window.L&&L.Control&&L.Control.Draw)){ pendingMapD=d; if(window.trvTab&&trvTab()==="parcelles") loadLeaflet(); return; }
     const sv=savedParcelle();
     const center = (d.weather && d.weather.lat!=null) ? [d.weather.lat, d.weather.lon] : [6.82,-5.28];
     MAP = L.map('map', { zoomControl:true }).setView(center, 13);
@@ -1647,7 +1690,7 @@ html.simple .adv{display:none!important}
   function alertClass(f, m){ if((f||0)>=25) return "bad"; if((f||0)+(m||0)>=50) return "warn"; return "ok"; }
   async function runNdvi(){
     if(!zoneActive){ $("vStatus").textContent="Dessinez d'abord votre parcelle."; return; }
-    vSetBusy(true, "Analyse de la santé des cultures (NDVI)… cela peut prendre 15–40 s.");
+    vSetBusy(true, "Le satellite regarde vos plantes… patientez 15 à 40 secondes.");
     try{
       const d = await vFetch("/ndvi", Object.assign({}, zoneActive, { date_debut: ymd(daysAgo(180)), date_fin: ymd(new Date()) }));
       if(d.erreur){ vSetBusy(false, "Erreur : "+d.erreur); return; }
@@ -1693,7 +1736,7 @@ html.simple .adv{display:none!important}
       }
       $("vOut").innerHTML =
         '<div class="vchips">'
-        +'<div class="vchip"><div class="l">NDVI moyen</div><div class="v">'+(d.ndvi_moyen??"—")+'</div></div>'
+        +'<div class="vchip"><div class="l" title="NDVI moyen : de 0 (sol nu) à 1 (végétation très dense)">Vigueur des plantes (NDVI)</div><div class="v">'+(d.ndvi_moyen??"—")+'</div></div>'
         +'<div class="vchip"><div class="l">Surface</div><div class="v">'+(d.surface_ha??"—")+' ha</div></div>'
         +'<div class="vchip"><div class="l">Saine</div><div class="v">'+(d.pct_sain??"—")+'%</div></div>'
         +'<div class="vchip"><div class="l">À surveiller</div><div class="v">'+(d.pct_moyen??"—")+'%</div></div>'
@@ -1703,14 +1746,14 @@ html.simple .adv{display:none!important}
         +'<div class="valert '+ac+'">'+txt+hyp+'</div>'
         +(d.interpretation&&activeParcelId?'<div class="valert '+(d.interpretation.level==="inspect"?"bad":d.interpretation.level==="watch"?"warn":"ok")+'" style="margin-top:8px"><b>Par rapport à vos analyses précédentes :</b> '+esc(d.interpretation.text)+'<div style="margin-top:6px;font-size:.8rem;opacity:.85">'+esc(d.interpretation.limits)+'</div></div>':'')
         +(activeParcelId?'':'<div style="font-size:.8rem;color:var(--soft,#5b6b5f);margin-top:6px">Astuce : enregistrez la parcelle puis relancez l\'analyse depuis « Voir » pour garder l\'historique et comparer dans le temps.</div>');
-      vSetBusy(false, "Analyse de santé terminée. La carte NDVI est affichée sur la parcelle.");
+      vSetBusy(false, "C'est prêt : les couleurs sur la carte montrent la vigueur des plantes (vert foncé = vigoureux, jaune ou marron = à aller voir).");
     }catch(e){ vSetBusy(false, "Impossible de joindre le moteur satellite. Il se réveille peut-être (réessayez dans ~30 s)."); }
   }
   async function runIrrigation(){
     if(!zoneActive){ $("vStatus").textContent="Dessinez d'abord votre parcelle."; return; }
     const culture=($("vCulture").value||"").trim();
     if(!culture){ $("vStatus").textContent="Indiquez une culture (ex. tomate, maïs, riz…)."; return; }
-    vSetBusy(true, "Calcul du besoin en eau (FAO-56, ERA5 + CHIRPS)… 15–40 s.");
+    vSetBusy(true, "Calcul de l'eau dont vos plantes ont besoin… patientez 15 à 40 secondes.");
     try{
       const body = Object.assign({}, zoneActive, { culture, date_semis: ymd(daysAgo(110)), date_fin: ymd(daysAgo(50)) });
       const d = await vFetch("/irrigation", body);
@@ -1738,7 +1781,7 @@ html.simple .adv{display:none!important}
         +'<div class="vchip"><div class="l">Pluie efficace</div><div class="v">'+d.pluie_efficace_mm_j+'</div></div>'
         +'</div><div class="valert '+ac+'">'+msg+'</div>'+expl+genNote;
       vSetBusy(false, "Besoin en eau calculé pour « "+esc(d.culture)+" ».");
-    }catch(e){ vSetBusy(false, "Impossible de joindre Vertea. Le service se réveille peut-être (réessayez dans ~30 s)."); }
+    }catch(e){ vSetBusy(false, "Le service satellite ne répond pas encore (il se réveille peut-être). Réessayez dans 30 secondes."); }
   }
   async function runPlantation(){
     if(!zoneActive){ $("vStatus").textContent="Dessinez d'abord votre parcelle."; return; }
@@ -1757,7 +1800,7 @@ html.simple .adv{display:none!important}
         el.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } });
       });
       vSetBusy(false, "Conseil de plantation calculé.");
-    }catch(e){ vSetBusy(false, "Impossible de joindre Vertea. Le service se réveille peut-être (réessayez dans ~30 s)."); }
+    }catch(e){ vSetBusy(false, "Le service satellite ne répond pas encore (il se réveille peut-être). Réessayez dans 30 secondes."); }
   }
 
   // --- Repérage du champ : recherche de lieu + GPS ---
@@ -2096,6 +2139,70 @@ html.simple .adv{display:none!important}
   loadDurMeasured();
 
   load();
+</script>
+
+<script>
+/* v9 — onglets du tableau de bord + « Bien démarrer » */
+(function(){
+  var board=document.getElementById("board"), bar=document.getElementById("ttabs"); if(!board||!bar) return;
+  var TABS=["jour","parcelles","carnet","outils"], cur=null;
+  function get(){ return cur; }
+  window.trvTab=get;
+  function show(t, noScroll){
+    if(TABS.indexOf(t)<0) t="jour";
+    cur=t; board.classList.add("tabbed"); board.setAttribute("data-ttab",t);
+    bar.querySelectorAll("button").forEach(function(b){ var on=b.getAttribute("data-t")===t; b.setAttribute("aria-selected",on?"true":"false"); b.tabIndex=on?0:-1; });
+    try{ localStorage.setItem("trv-tab",t); }catch(e){}
+    if(history.replaceState) history.replaceState(null,"","#"+t);
+    if(t==="parcelles"){ try{ loadLeaflet(); }catch(e){} setTimeout(function(){ try{ if(MAP) MAP.invalidateSize(); }catch(e){} },120); }
+    if(!noScroll){ var top=board.getBoundingClientRect().top+scrollY-8; if(scrollY>top) scrollTo({top:top,behavior:"smooth"}); }
+  }
+  window.trvShowTab=show;
+  bar.addEventListener("click",function(e){ var b=e.target.closest("button[data-t]"); if(b) show(b.getAttribute("data-t")); });
+  bar.addEventListener("keydown",function(e){ if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft") return; var i=TABS.indexOf(cur)+(e.key==="ArrowRight"?1:-1); i=(i+TABS.length)%TABS.length; show(TABS[i]); bar.querySelector('[data-t="'+TABS[i]+'"]').focus(); });
+  // Quand une fiche (sol, climat, fiche parcelle) s'ouvre, on va dans « Mes parcelles » et on la montre.
+  ["soilOut","ficheOut","climateOut"].forEach(function(id){
+    var el=document.getElementById(id); if(!el||!window.MutationObserver) return;
+    new MutationObserver(function(){ if(el.innerHTML.trim()&&cur!=="parcelles"){ show("parcelles",true); setTimeout(function(){ el.scrollIntoView({behavior:"smooth",block:"start"}); },80); } }).observe(el,{childList:true});
+  });
+  // Liens internes vers une ancre (ex. « Comment faire le test ? ») : ouvrir le bon onglet.
+  document.addEventListener("click",function(e){ var a=e.target.closest('a[href^="#"]'); if(!a) return; var el=document.querySelector(a.getAttribute("href")); var c=el&&el.closest("[data-tab]"); if(c&&c.getAttribute("data-tab")!==cur) show(c.getAttribute("data-tab"),true); });
+  addEventListener("hashchange",function(){ var h=(location.hash||"").replace("#",""); if(TABS.indexOf(h)>=0&&h!==cur) show(h); });
+  var first=(location.hash||"").replace("#","");
+  var saved=null; try{ saved=localStorage.getItem("trv-tab"); }catch(e){}
+  show(TABS.indexOf(first)>=0?first:(saved||"jour"), true);
+
+  // ---- Bien démarrer : 3 étapes cochées d'après les vraies données du compte ----
+  var g=document.getElementById("startGuide");
+  function step(n,done,title,sub,btn){ return '<li class="'+(done?"done":"")+'"><span class="n">'+(done?"✓":n)+'</span><span class="t"><b>'+title+'</b><small>'+sub+'</small></span>'+(done?"":btn)+'</li>'; }
+  async function guide(){
+    if(!g) return;
+    try{ if(localStorage.getItem("trv-guide-ok")==="1") return; }catch(e){}
+    var parcels=(typeof myParcels!=="undefined"&&myParcels)||[];
+    var plans=(typeof DASH!=="undefined"&&DASH&&DASH.counts)?DASH.counts.plans:0;
+    var logs=0;
+    if(parcels.length){ try{ var r=await fetch("/api/fieldlog?parcel="+encodeURIComponent(parcels[0].id)); var d=await r.json(); logs=((d&&(d.entries||d.log||d.items))||[]).length; }catch(e){} }
+    var s1=parcels.length>0, s2=plans>0, s3=logs>0, n=(s1?1:0)+(s2?1:0)+(s3?1:0);
+    if(n===3){ g.style.display="none"; try{ localStorage.setItem("trv-guide-ok","1"); }catch(e){} return; }
+    g.innerHTML='<h2 class="ct">Bien démarrer</h2><div class="muted">'+n+' étape'+(n>1?"s":"")+' sur 3. Suivez-les dans l\'ordre, une seule fois.</div>'
+      +'<div class="bar"><i style="width:'+Math.round(n/3*100)+'%"></i></div><ol>'
+      +step(1,s1,"Dessiner mon champ sur la carte","Pour connaître son sol, son climat et sa météo.",'<button class="btn primary" type="button" data-go="parcelles">Ouvrir la carte</button>')
+      +step(2,s2,"Préparer mon plan de culture","Terravive vous propose un calendrier de travaux.",'<a class="btn primary" href="/app">Commencer</a>')
+      +step(3,s3,"Noter mon premier travail","Arrosage, compost, récolte : notez ce que vous faites.",'<button class="btn primary" type="button" data-go="carnet">Ouvrir le carnet</button>')
+      +'</ol>';
+    g.style.display="";
+    g.querySelectorAll("[data-go]").forEach(function(b){ b.onclick=function(){ show(b.getAttribute("data-go")); if(b.getAttribute("data-go")==="parcelles") setTimeout(function(){ var m=document.getElementById("mapCard"); if(m) m.scrollIntoView({behavior:"smooth",block:"start"}); },150); }; });
+  }
+  // Compteur « Parcelles » et guide, rafraîchis après chaque chargement des parcelles.
+  if(typeof loadParcels==="function"){
+    var orig=loadParcels;
+    loadParcels=async function(){ await orig.apply(this,arguments); try{ document.getElementById("kDev").textContent=(myParcels||[]).length; }catch(e){} guide(); };
+  }
+  if(typeof loadLog==="function"){
+    var origLog=loadLog;
+    loadLog=async function(){ await origLog.apply(this,arguments); try{ if(typeof logEntries!=="undefined"&&logEntries.length) guide(); }catch(e){} };
+  }
+})();
 </script>
 <script>
 // La colonne de droite « colle » à l'écran pendant le défilement. Si elle est plus haute que
