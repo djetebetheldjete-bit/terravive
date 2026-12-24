@@ -625,6 +625,17 @@ html.simple .adv{display:none!important}
 
   // ===== Thème (mémorisé) =====
   function applyTheme(t){ document.documentElement.setAttribute("data-theme", t); try{ localStorage.setItem("trv-theme", t); }catch(e){} }
+  /* Bandeau d'accueil : une image différente à chaque ouverture (le dessin d'origine revient de temps en temps). */
+  (function heroImage(){
+    const imgs=["champs","agro","solaire","capteur","contraste","herse","maraichere","potager","rotation","moisson","pivot","drone-tracteurs","etapes","pulverisation","npk","collage-verticales"];
+    // "" = dessin d'origine (soleil et collines) : il revient à mi-parcours et à la fin du cycle
+    const order=imgs.slice(0,8).concat([""],imgs.slice(8),[""]);
+    let i=0; try{ i=(parseInt(localStorage.getItem("trv-hero")||"-1",10)+1)%order.length; if(isNaN(i)) i=0; localStorage.setItem("trv-hero", String(i)); }catch(e){ i=Math.floor(Math.random()*order.length); }
+    const name=order[i];
+    function apply(){ const h=document.querySelector(".head"); if(!h) return;
+      if(name){ h.classList.add("has-photo"); h.style.setProperty("--hero-img",'url("/hero/'+name+'.webp")'); } }
+    if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",apply); else apply();
+  })();
   (function initTheme(){ let t="nature"; try{ t=localStorage.getItem("trv-theme")||"nature"; }catch(e){} document.documentElement.setAttribute("data-theme", t); })();
 
   // ===== Icônes météo (selon le code Open-Meteo) =====
