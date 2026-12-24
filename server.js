@@ -10,6 +10,7 @@
  */
 
 const http = require("http");
+const { AsyncLocalStorage } = require("async_hooks");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -4003,25 +4004,39 @@ const stkId = () => crypto.randomBytes(12).toString("hex");
 const STOCK_TABLES = ["stock_products", "stock_producers", "stock_movements", "stock_harvests", "stock_sales", "stock_sale_items", "stock_payments", "stock_losses", "stock_logs"];
 function stkLoad() { const s = loadStore(); for (const k of STOCK_TABLES) if (!Array.isArray(s[k])) s[k] = []; return s; }
 // Accès données unifié (datasets de taille coopérative : on lit tout et on calcule en JS).
+// Cloison entre coopératives : chaque requête du Stock porte la coopérative du compte connecté
+// (null = espace Terravive, pour un compte désigné sans coopérative). Lecture, écriture et modification
+// passent toutes par ce filtre ; sans espace défini, l'accès est refusé. Seules les vitrines (boutique,
+// catalogue public) lisent tous les espaces, avec STOCK_SCOPE.run({ all: true }, …).
+const STOCK_SCOPE = new AsyncLocalStorage();
+function stkScope() { const s = STOCK_SCOPE.getStore(); if (!s) throw new Error("espace de stock non défini"); return s; }
+const stkMine = (x) => { const s = stkScope(); return s.all || (x.coop_id || null) === s.coop; };
+const stkFilter = () => { const s = stkScope(); return s.all ? "" : s.coop ? `&coop_id=eq.${encodeURIComponent(s.coop)}` : "&coop_id=is.null"; };
+const stkOwn = (row) => { const s = stkScope(); if (s.all) throw new Error("écriture impossible depuis une vitrine"); return Object.assign({}, row, { coop_id: s.coop }); };
+async function stockSpace(req) { const u = await currentUser(req), m = u ? await getMembership(u.id) : null; return { coop: m ? m.coop_id : null }; }
 async function stkAll(table) {
-  if (USE_DB) { try { return (await sb(`/trv_${table}?select=*&limit=5000`)) || []; } catch (e) { console.warn("stock read " + table + ":", e.message); return []; } }
-  return stkLoad()[table].slice();
+  const f = stkFilter();
+  if (USE_DB) { try { return (await sb(`/trv_${table}?select=*${f}&limit=5000`)) || []; } catch (e) { console.warn("stock read " + table + ":", e.message); return []; } }
+  return stkLoad()[table].filter(stkMine);
 }
 async function stkInsert(table, row) {
-  if (USE_DB) await sb(`/trv_${table}`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([row]) });
-  else { const s = stkLoad(); s[table].push(row); saveStore(s); }
+  const rec = stkOwn(row);
+  if (USE_DB) await sb(`/trv_${table}`, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([rec]) });
+  else { const s = stkLoad(); s[table].push(rec); saveStore(s); }
   return row;
 }
 async function stkUpdate(table, id, patch) {
-  if (USE_DB) await sb(`/trv_${table}?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
-  else { const s = stkLoad(); const r = s[table].find(x => x.id === id); if (r) Object.assign(r, patch); saveStore(s); }
+  const f = stkFilter();
+  if (USE_DB) await sb(`/trv_${table}?id=eq.${encodeURIComponent(id)}${f}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  else { const s = stkLoad(); const r = s[table].find(x => x.id === id && stkMine(x)); if (r) Object.assign(r, patch); saveStore(s); }
 }
 async function stkGet(table, id) {
-  if (USE_DB) { const r = await sb(`/trv_${table}?id=eq.${encodeURIComponent(id)}&select=*&limit=1`); return (r && r[0]) || null; }
-  return stkLoad()[table].find(x => x.id === id) || null;
+  const f = stkFilter();
+  if (USE_DB) { const r = await sb(`/trv_${table}?id=eq.${encodeURIComponent(id)}${f}&select=*&limit=1`); return (r && r[0]) || null; }
+  return stkLoad()[table].find(x => x.id === id && stkMine(x)) || null;
 }
 async function stockLog(action, user, ref) {
-  const row = { id: stkId(), action: String(action).slice(0, 60), actor: user ? normEmail(user.email) : null, ref: ref || null, created_at: stkNow() };
+  const row = { coop_id: stkScope().coop, id: stkId(), action: String(action).slice(0, 60), actor: user ? normEmail(user.email) : null, ref: ref || null, created_at: stkNow() };
   try { if (USE_DB) await sb("/trv_stock_audit_logs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([row]) }); else { const s = stkLoad(); s.stock_logs.push(row); saveStore(s); } } catch (e) { console.warn("stock log:", e.message); }
 }
 // Disponible d'un produit = somme signée de ses mouvements.
@@ -4119,7 +4134,7 @@ async function handleStockProductDelete(req, res) {
     const id = String(b.id || ""); const p = await stkGet("stock_products", id); if (!p) return sendJson(res, 404, { error: "Produit introuvable." });
     if ((await stkAll("stock_movements")).some(m => m.product_id === id)) return sendJson(res, 400, { error: "Ce produit a un historique de mouvements (récoltes, ventes…) : il ne peut pas être supprimé, pour garder la traçabilité. Vous pouvez le modifier à la place." });
     if ((await stkAll("stock_sale_items")).some(i => i.product_id === id)) return sendJson(res, 400, { error: "Ce produit figure dans des ventes : il ne peut pas être supprimé." });
-    if (USE_DB) await sb(`/trv_stock_products?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    if (USE_DB) await sb(`/trv_stock_products?id=eq.${encodeURIComponent(id)}${stkFilter()}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     else { const s = stkLoad(); s.stock_products = s.stock_products.filter(x => x.id !== id); saveStore(s); }
     await stockLog("product_delete", user, { product_id: id, name: p.name });
     sendJson(res, 200, { ok: true });
@@ -4253,16 +4268,16 @@ async function stockValidateSale(saleId, actor) {
     return out && typeof out === "object" ? out : { ok: false, error: "Réponse inattendue de la base." };
   }
   const s = stkLoad();
-  const sale = s.stock_sales.find(x => x.id === saleId);
+  const sale = s.stock_sales.find(x => x.id === saleId && stkMine(x));
   if (!sale) return { ok: false, error: "Vente introuvable." };
   if (sale.status === "validee") return { ok: false, error: "Cette vente est déjà validée." };
   if (sale.status === "annulee") return { ok: false, error: "Cette vente est annulée." };
   const items = s.stock_sale_items.filter(i => i.sale_id === saleId);
   const need = {}; for (const i of items) need[i.product_id] = (need[i.product_id] || 0) + Number(i.qty);
   for (const pid of Object.keys(need)) { const avail = stockOnHand(s.stock_movements, pid); if (need[pid] > avail) return { ok: false, error: `Stock insuffisant pour un produit (demandé ${need[pid]}, disponible ${avail}).` }; }
-  for (const i of items) s.stock_movements.push({ id: stkId(), product_id: i.product_id, type: "out", qty: Number(i.qty), reason: "sale", ref_type: "sale", ref_id: saleId, created_at: stkNow(), created_by: actor });
+  for (const i of items) s.stock_movements.push({ coop_id: sale.coop_id || null, id: stkId(), product_id: i.product_id, type: "out", qty: Number(i.qty), reason: "sale", ref_type: "sale", ref_id: saleId, created_at: stkNow(), created_by: actor });
   sale.status = "validee"; sale.validated_at = stkNow();
-  s.stock_logs.push({ id: stkId(), action: "sale_validate", actor: normEmail(actor), ref: { sale_id: saleId }, created_at: stkNow() });
+  s.stock_logs.push({ coop_id: sale.coop_id || null, id: stkId(), action: "sale_validate", actor: normEmail(actor), ref: { sale_id: saleId }, created_at: stkNow() });
   saveStore(s);
   return { ok: true };
 }
@@ -4550,6 +4565,7 @@ async function routeRequest(req, res) {
   // Les outils de coopérative dépendent de la formule payée.
   if (await denyIfPlan(req, res, url)) return;
   // ---- Terravive Stock ----
+  if (url.startsWith("/api/stock/") && !url.startsWith("/api/stock/public/")) STOCK_SCOPE.enterWith(await stockSpace(req));
   if (req.method === "GET" && url === "/api/stock/overview") return handleStockOverview(req, res);
   if (req.method === "GET" && url === "/api/stock/products") return handleStockProducts(req, res);
   if (req.method === "POST" && url === "/api/stock/products") return handleStockProductCreate(req, res);
@@ -4571,7 +4587,7 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/stock/payments") return handleStockPaymentCreate(req, res);
   if (req.method === "GET" && url === "/api/stock/export.csv") return handleStockExport(req, res);
   if (req.method === "GET" && url === "/api/stock/logs") return handleStockLogs(req, res);
-  if (req.method === "GET" && url === "/api/stock/public/products") return handleStockPublicProducts(req, res);
+  if (req.method === "GET" && url === "/api/stock/public/products") return STOCK_SCOPE.run({ all: true }, () => handleStockPublicProducts(req, res));
   if (req.method === "POST" && url === "/api/stock/public/orders") return handleStockPublicOrder(req, res);
   if (req.method === "POST" && url === "/api/auth/register") return handleRegister(req, res);
   if (req.method === "POST" && url === "/api/auth/login") return handleLogin(req, res);
@@ -4669,7 +4685,7 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/certify/request") return handleCertRequestCreate(req, res);
   if (req.method === "GET" && url === "/api/admin/certify-requests") return handleAdminCertRequests(req, res);
   if (req.method === "POST" && url === "/api/admin/certify-requests/decide") return handleAdminCertDecide(req, res);
-  if (req.method === "GET" && url === "/api/shop/products") return handleShopProducts(req, res);
+  if (req.method === "GET" && url === "/api/shop/products") return STOCK_SCOPE.run({ all: true }, () => handleShopProducts(req, res));
   if (req.method === "GET" && url === "/api/quality/overview") return handleQualityOverview(req, res);
   if (req.method === "GET" && url === "/api/quality/audit") return handleQualityAuditGet(req, res);
   if (req.method === "POST" && url === "/api/quality/audit") return handleQualityAudit(req, res);
