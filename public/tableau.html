@@ -1722,7 +1722,11 @@ html.simple .adv{display:none!important}
   // --- Image satellite nette : Planet (~3,7 m) ou Sentinel-2 (~10 m), avec bascule automatique ---
   function showSatImage(d){
     if(ndviLayer) MAP.removeLayer(ndviLayer);
-    if(d.tile_url){ ndviLayer=L.tileLayer(d.tile_url,{opacity:1, maxZoom:19, maxNativeZoom:d.source==="planet"?17:18}); ndviLayer.addTo(MAP); }
+    if(d.tile_url){
+      ndviLayer=L.tileLayer(d.tile_url,{opacity:1, maxZoom:19, maxNativeZoom:d.source==="planet"?17:18}); ndviLayer.addTo(MAP);
+      // Si Planet refuse les images (accès, fin d'essai…), le serveur met Planet au repos : on redemande, et Sentinel-2 prend le relais.
+      if(d.source==="planet"){ let errs=0, retried=false; ndviLayer.on("tileerror",()=>{ errs++; if(errs>=3 && !retried && !window.__imgRetry){ retried=true; window.__imgRetry=true; $("vStatus").textContent="Planet refuse les images : bascule sur Sentinel-2…"; setTimeout(()=>{ runImg().finally(()=>{ window.__imgRetry=false; }); },500); } }); }
+    }
   }
   async function runImg(){
     if(!zoneActive){ $("vStatus").textContent="Dessinez d'abord votre parcelle."; return; }
