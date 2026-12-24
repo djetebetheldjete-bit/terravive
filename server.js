@@ -2625,6 +2625,22 @@ async function handleBasemap(req, res, rest) {
   }
   res.writeHead(200, { "content-type": hit.type, "cache-control": "public, max-age=604800" }); res.end(hit.buf);
 }
+// Tuiles Sentinel-2 (Google Earth Engine) relayées : seule l'adresse de tuiles d'Earth Engine est acceptée.
+async function handleEeTile(req, res, rest) {
+  const user = await currentUser(req); if (!user) { res.writeHead(401); return res.end(); }
+  const m = /^(\d{1,2})\/(\d{1,7})\/(\d{1,7})\?t=(.+)$/.exec(rest || "");
+  if (!m) { res.writeHead(404); return res.end(); }
+  let tpl = ""; try { tpl = decodeURIComponent(m[4]); } catch (e) { res.writeHead(400); return res.end(); }
+  if (!/^https:\/\/earthengine\.googleapis\.com\/v1(alpha|beta)?\/projects\/[\w.-]+\/maps\/[\w-]+\/tiles\/\{z\}\/\{x\}\/\{y\}$/.test(tpl)) { res.writeHead(404); return res.end(); }
+  if (!rateOk("eetile:" + user.id, 6000, 24 * 60 * 60 * 1000)) { res.writeHead(429); return res.end(); }
+  const url = tpl.replace("{z}", m[1]).replace("{x}", m[2]).replace("{y}", m[3]);
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (r.status !== 200) { if (Date.now() - BASEMAP_FAIL_LOG > 60000) { BASEMAP_FAIL_LOG = Date.now(); console.error("Tuile Sentinel-2 (Earth Engine) refusée : HTTP " + r.status); } res.writeHead(r.status === 404 ? 404 : 502); return res.end(); }
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.writeHead(200, { "content-type": r.headers.get("content-type") || "image/png", "cache-control": "private, max-age=3600" }); res.end(buf);
+  } catch (e) { res.writeHead(502); res.end(); }
+}
 async function handleQualityImagerie(req, res) {
   const user = await qualityGuard(req, res, "read"); if (!user) return;
   if (qualityRole(user) !== "admin") return sendJson(res, 403, { error: "Réservé à l'administrateur." });
@@ -4413,6 +4429,7 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/parcels/ndvi") return handleParcelNdvi(req, res);
   if (req.method === "GET" && url === "/api/parcels/sat") return handleSatHistory(req, res);
   if (req.method === "POST" && url === "/api/sat/image") return handleSatImage(req, res);
+  if (req.method === "GET" && url.startsWith("/api/sat/ee-tile/")) return handleEeTile(req, res, url.slice("/api/sat/ee-tile/".length));
   if (req.method === "GET" && url.startsWith("/api/basemap/")) return handleBasemap(req, res, url.slice("/api/basemap/".length));
   if (req.method === "GET" && url.startsWith("/api/sat/planet-tile/")) return handlePlanetTile(req, res, url.slice("/api/sat/planet-tile/".length));
   if (req.method === "GET" && url === "/api/feedback/due") return handleFeedbackDue(req, res);

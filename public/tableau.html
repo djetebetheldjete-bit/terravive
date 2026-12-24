@@ -1720,10 +1720,13 @@ html.simple .adv{display:none!important}
   }
   function alertClass(f, m){ if((f||0)>=25) return "bad"; if((f||0)+(m||0)>=50) return "warn"; return "ok"; }
   // --- Image satellite nette : Planet (~3,7 m) ou Sentinel-2 (~10 m), avec bascule automatique ---
+  // Les couches Sentinel-2 (Google Earth Engine) passent par le serveur Terravive, comme les fonds de carte :
+  // certains navigateurs ou réseaux bloquent les images venues directement de Google.
+  function eeTiles(u){ return /^https:\/\/earthengine\.googleapis\.com\//.test(u||"") ? "/api/sat/ee-tile/{z}/{x}/{y}?t="+encodeURIComponent(u) : u; }
   function showSatImage(d){
     if(ndviLayer) MAP.removeLayer(ndviLayer);
     if(d.tile_url){
-      ndviLayer=L.tileLayer(d.tile_url,{opacity:1, maxZoom:19, maxNativeZoom:d.source==="planet"?17:18}); ndviLayer.addTo(MAP);
+      ndviLayer=L.tileLayer(eeTiles(d.tile_url),{opacity:1, maxZoom:19, maxNativeZoom:d.source==="planet"?17:18}); ndviLayer.addTo(MAP);
       // Si Planet refuse les images (accès, fin d'essai…), le serveur met Planet au repos : on redemande, et Sentinel-2 prend le relais.
       if(d.source==="planet"){ let errs=0, retried=false; ndviLayer.on("tileerror",()=>{ errs++; if(errs>=3 && !retried && !window.__imgRetry){ retried=true; window.__imgRetry=true; $("vStatus").textContent="Planet refuse les images : bascule sur Sentinel-2…"; setTimeout(()=>{ runImg().finally(()=>{ window.__imgRetry=false; }); },500); } }); }
     }
@@ -1756,7 +1759,7 @@ html.simple .adv{display:none!important}
       if(typeof d.surface_ha==="number"){ window.lastSurfaceHa = d.surface_ha; var _da=document.getElementById("durArea"); if(_da && !_da.value) _da.value = d.surface_ha; }
       saveCtx({ ndvi:d.ndvi_moyen, pctFaible:d.pct_faible, surface:d.surface_ha, culture:($("vCulture").value||"").trim() });
       if(ndviLayer) MAP.removeLayer(ndviLayer);
-      if(d.tile_url){ ndviLayer=L.tileLayer(d.tile_url,{opacity:0.85, maxZoom:19, maxNativeZoom:18}); ndviLayer.addTo(MAP); }
+      if(d.tile_url){ ndviLayer=L.tileLayer(eeTiles(d.tile_url),{opacity:0.85, maxZoom:19, maxNativeZoom:18}); ndviLayer.addTo(MAP); }
       const ac=alertClass(d.pct_faible,d.pct_moyen);
       // Qualité d'observation — champs déjà renvoyés par Vertea ; s'ils manquent (ancienne réponse), ils sont simplement ignorés.
       const nImg = (typeof d.images_utilisees==="number") ? d.images_utilisees : null;

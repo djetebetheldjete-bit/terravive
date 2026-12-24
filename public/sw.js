@@ -67,7 +67,7 @@ self.addEventListener("fetch", (e) => {
   // Vidéos : jamais interceptées ni mises en cache (lecture par morceaux « Range », exigée par Safari/iPhone).
   if (url.origin === self.location.origin && (url.pathname.startsWith("/media/") || /\.(mp4|webm|vtt)$/.test(url.pathname))) return;
   if (req.mode === "navigate") { e.respondWith(networkFirst(req, 6000)); return; }
-  if (url.origin === self.location.origin && (url.pathname.startsWith("/api/basemap/") || url.pathname.startsWith("/api/sat/planet-tile/"))) return; // tuiles : cache du navigateur
+  if (url.origin === self.location.origin && (url.pathname.startsWith("/api/basemap/") || url.pathname.startsWith("/api/sat/planet-tile/") || url.pathname.startsWith("/api/sat/ee-tile/"))) return; // tuiles : cache du navigateur
   if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) { e.respondWith(networkFirst(req, 10000)); return; }
   // Code de l'appli (JS/CSS de même origine) : réseau d'abord, pour que chaque mise à jour arrive
   // sans attendre un changement de version ; hors-ligne, on retombe sur le cache.

@@ -145,6 +145,14 @@ async function main() {
       assert.strictEqual((await req("GET", "/api/basemap/esri/25/0/0")).status, 404, "zoom trop grand");
       assert.strictEqual((await req("GET", "/api/basemap/esri/..%2f..%2fetc/0/0")).status, 404);
     });
+    await t.test("relais Sentinel-2 : connexion exigée, seules les adresses Earth Engine acceptées", async () => {
+      const ok = encodeURIComponent("https://earthengine.googleapis.com/v1/projects/p1/maps/abc-123/tiles/{z}/{x}/{y}");
+      assert.strictEqual((await req("GET", "/api/sat/ee-tile/3/4/3?t=" + ok)).status, 401);
+      assert.strictEqual((await req("GET", "/api/sat/ee-tile/3/4/3?t=" + encodeURIComponent("https://evil.example/{z}/{x}/{y}"), { cookie: farmer })).status, 404);
+      assert.strictEqual((await req("GET", "/api/sat/ee-tile/3/4/3?t=" + encodeURIComponent("http://169.254.169.254/latest/{z}/{x}/{y}"), { cookie: farmer })).status, 404);
+      const r = await req("GET", "/api/sat/ee-tile/3/4/3?t=" + ok, { cookie: farmer });
+      assert.ok(r.status === 502 || r.status === 404 || r.status === 200, "statut " + r.status);
+    });
     await t.test("une tuile valide est servie (ou 502 si le fournisseur est injoignable), jamais une erreur 500", async () => {
       const r = await req("GET", "/api/basemap/osm/3/4/3");
       assert.ok(r.status === 200 || r.status === 502, "statut " + r.status);
