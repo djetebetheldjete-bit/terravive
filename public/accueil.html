@@ -305,6 +305,20 @@
     </section>
   </div>
 
+  <section id="tarifs">
+    <h2>Les tarifs</h2>
+    <p class="sub">L'essentiel est gratuit pour le planteur. Les abonnements se paient avec Wave, sans renouvellement automatique.</p>
+    <div id="tarifsGrid"></div>
+    <script src="/tarifs.js"></script>
+    <script>
+      fetch("/api/tarifs").then(function(r){ return r.ok ? r.json() : Promise.reject(); }).then(function(d){
+        trvTarifs(document.getElementById("tarifsGrid"), d.plans,
+          function(p){ return p.price ? "/abonnement?plan="+encodeURIComponent(p.id) : "/connexion"; },
+          function(p){ return p.price ? "S'abonner" : "Commencer"; });
+      }).catch(function(){ document.getElementById("tarifs").style.display="none"; });
+    </script>
+  </section>
+
   <section>
     <div class="band">
       <h2>Prêt à cultiver durablement ?</h2>

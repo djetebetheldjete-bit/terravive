@@ -1,5 +1,15 @@
 # Journal des versions — Terravive
 
+## v9.5 — Tarifs et abonnements, payés avec Wave
+
+- **Tarifs sur la page d'accueil**, avec les avantages en dépliant : planteur gratuit, Premium 1 000 FCFA, petite coopérative 25 000 FCFA, grande coopérative 50 000 FCFA par mois.
+- **La formule suit le compte** : l'animateur paie pour sa coopérative, le planteur paie l'offre Premium. L'administrateur voit qui a payé, la coopérative et la région.
+- Pour l'instant, une coopérative sans abonnement garde l'accès à ses outils.
+- **5 diagnostics photo gratuits par mois**, puis abonnement à 1 000 FCFA pour 30 jours illimités. Animateurs et administrateur : sans limite.
+- **Page `/abonnement`** : la personne paie avec le lien Wave, puis déclare son paiement. L'administrateur vérifie dans son application Wave et valide depuis le tableau de bord. Pas de renouvellement automatique.
+- Réglage facultatif : `WAVE_PAYMENT_LINK`. Prix et avantages : liste `PLANS` dans `server.js`.
+- Nouvelle table `trv_payments` (exécuter `schema.sql` **avant** la mise en ligne).
+
 ## v9.4 — Planet ↔ Sentinel-2, alertes de fonctionnement, avis des utilisateurs
 
 - **Images satellite Planet (~3,7 m)** : nouveau bouton « Image nette » sur la carte. Terravive essaie la source préférée (Planet si la clé `PLANET_API_KEY` est configurée), puis bascule automatiquement sur Sentinel-2 si Planet est bloqué, en fin d'essai ou en panne — et dans l'autre sens si Sentinel-2/Vertea tombe. Une source en échec est mise au repos (1 h si accès refusé, 15 min si trop de requêtes, 10 min si panne). La clé Planet ne quitte jamais le serveur (tuiles relayées).

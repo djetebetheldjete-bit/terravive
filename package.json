@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test-sol.js && node test-stock.js && node test/test-distribution.js && node test/test-climat.js && node test/run.js && node test/test-quality.js && node test/test-http.js && node test/test-securite.js && node test/test-imagerie.js && node test/test-intel.js",
+    "test": "node test-sol.js && node test-stock.js && node test/test-distribution.js && node test/test-climat.js && node test/run.js && node test/test-quality.js && node test/test-http.js && node test/test-securite.js && node test/test-imagerie.js && node test/test-intel.js && node test/test-abonnement.js",
     "test:http": "node test/test-http.js && node test/test-securite.js && node test/test-imagerie.js && node test/test-intel.js"
   },
   "engines": {
