@@ -1775,7 +1775,8 @@ async function handleCoopMe(req, res) {
   if (!coop) { await removeMembership(user.id); return sendJson(res, 200, { coop: null, animator: isAnimator(user) }); }
   const members = await listCoopMembers(coop.id);
   let animateur = null, animateurContact = null; try { const a = members.find((x) => x.role === "animateur"); if (a) { const au = await getUserById(a.user_id); if (au) { animateur = au.name || au.email; animateurContact = { name: au.name || null, email: isPlanteurPhone(au) ? null : (au.email || null), region: au.region || null }; } } } catch (e) {}
-  sendJson(res, 200, { coop: await coopPublic(coop), role: m.role, membersCount: members.length, animateur, animateurContact, isAnimateur: m.role === "animateur", animator: isAnimator(user) });
+  let tools = isAdmin(user); if (!tools) { try { tools = (await coopAccess(coop.id)).active; } catch (e) { console.error("formule :", e.message); } }
+  sendJson(res, 200, { coop: await coopPublic(coop), role: m.role, tools, membersCount: members.length, animateur, animateurContact, isAnimateur: m.role === "animateur", animator: isAnimator(user) });
 }
 async function handleCoopCreate(req, res) {
   const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour créer une coopérative." });
@@ -2194,6 +2195,32 @@ function activeUntil(payments) {
   const ends = payments.filter((x) => x.status === "valide" && x.expires_at && new Date(x.expires_at) > new Date()).map((x) => new Date(x.expires_at).getTime());
   return ends.length ? new Date(Math.max(...ends)).toISOString() : null;
 }
+// ---------- Outils réservés à la formule coopérative ----------
+// Sans formule active, une coopérative garde l'essentiel : la créer, inviter, rejoindre, quitter.
+const COOP_PAID_API = /^\/api\/(coop\/(overview|member|equipment|buy|impact)(\/|$)|dist(\/|$)|stock\/(?!public\/))/;
+async function coopAccess(coopId) {
+  const until = activeUntil(await listPayments({ coop_id: coopId, status: "valide" }));
+  return { active: !!until, until };
+}
+// Renvoie true si la requête a été refusée (la réponse est alors déjà envoyée).
+async function denyIfPlan(req, res, url) {
+  if (!COOP_PAID_API.test(url)) return false;
+  const user = await currentUser(req);
+  if (!user || isAdmin(user)) return false;            // non connecté : 401 habituel ; administrateur : accès complet
+  if (!url.startsWith("/api/coop/")) {
+    // Stock et distribution : les comptes désignés par l'administrateur (STOCK_*) ne dépendent pas d'une formule.
+    if (!stockRole(user) || [STOCK_ADMINS, STOCK_OPERATORS, STOCK_VIEWERS].some((l) => l.includes(normEmail(user.email)))) return false;
+  }
+  const m = await getMembership(user.id);
+  if (!m) {
+    if (!url.startsWith("/api/stock/")) return false;  // ces routes demandent déjà une coopérative
+    sendJson(res, 402, { error: "Le stock s'ouvre avec la formule d'une coopérative. Créez ou rejoignez d'abord une coopérative.", plan: true }); return true;
+  }
+  try { if ((await coopAccess(m.coop_id)).active) return false; }
+  catch (e) { console.error("formule (exécutez schema.sql) :", e.message); sendJson(res, 503, { error: "Impossible de vérifier votre formule pour le moment. Réessayez dans un moment." }); return true; }
+  sendJson(res, 402, { error: m.role === "animateur" ? "Cet outil s'ouvre avec la formule de votre coopérative." : "Cet outil s'ouvre quand votre coopérative a une formule active. Parlez-en à votre animateur.", plan: true });
+  return true;
+}
 // Diagnostics réussis depuis le début du mois (déjà inscrits au journal des questions).
 async function diagUsedThisMonth(userId) {
   const d = new Date(); const since = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
@@ -2236,7 +2263,7 @@ async function handleSubDeclare(req, res) {
 }
 async function handleAdminPayments(req, res) {
   const u = await currentUser(req); if (!isAdmin(u)) return sendJson(res, 403, { error: "Réservé à l'administrateur." });
-  try { sendJson(res, 200, { payments: (await listPayments({ status: "en_attente" })).map((x) => ({ id: x.id, name: x.name, contact: x.contact, plan: (planById(x.plan) || {}).name || x.plan, coop_name: x.coop_name, region: x.region, amount_fcfa: x.amount_fcfa, payer_phone: x.payer_phone, created_at: x.created_at })) }); }
+  try { sendJson(res, 200, { payments: await Promise.all((await listPayments({ status: "en_attente" })).map(async (x) => ({ members: x.coop_id ? (await listCoopMembers(x.coop_id)).length : null, id: x.id, name: x.name, contact: x.contact, plan: (planById(x.plan) || {}).name || x.plan, coop_name: x.coop_name, region: x.region, amount_fcfa: x.amount_fcfa, payer_phone: x.payer_phone, created_at: x.created_at }))) }); }
   catch (e) { console.error("paiements (exécutez schema.sql) :", e.message); sendJson(res, 503, { error: "Paiements indisponibles pour le moment." }); }
 }
 async function handleAdminPaymentDecide(req, res) {
@@ -4520,6 +4547,8 @@ async function routeRequest(req, res) {
   if (req.method === "GET" && (url === "/healthz" || url === "/api/health")) return sendJson(res, 200, { ok: true, service: "terravive", time: new Date().toISOString(), uptime_s: Math.round(process.uptime()), db: USE_DB ? "supabase" : "local", sol: SOL_SRC.isdaConfigured() ? "isda" : "soilgrids (ISDA_USERNAME/ISDA_PASSWORD absents)" });
   // Un compte « client » ne peut atteindre que la boutique et l'authentification.
   if (await denyIfClient(req, res, url, req.method)) return;
+  // Les outils de coopérative dépendent de la formule payée.
+  if (await denyIfPlan(req, res, url)) return;
   // ---- Terravive Stock ----
   if (req.method === "GET" && url === "/api/stock/overview") return handleStockOverview(req, res);
   if (req.method === "GET" && url === "/api/stock/products") return handleStockProducts(req, res);

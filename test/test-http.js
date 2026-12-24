@@ -373,12 +373,20 @@ async function main() {
     // ------------------------------------------- Distribution (projet ASTRIDE)
     t.section("Distribution : de la parcelle au client");
     const jpost = (url, cookie, json, ip) => req("POST", url, { cookie, json, ip: ip || "10.3.0.1" });
+    // Une formule active ouvre les outils des coopératives (le parcours de paiement est vérifié dans test-abonnement).
+    const payCoops = () => {
+      const f = path.join(srv.dataDir, "store.json"), s = JSON.parse(fs.readFileSync(f, "utf8"));
+      s.payments = Object.keys(s.coops).map((id) => ({ id: "p-" + id, coop_id: id, plan: "coop_petite", status: "valide", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 864e5).toISOString() }));
+      fs.writeFileSync(f, JSON.stringify(s));
+    };
     let animC = null, plC = null, dParcel = null, centre = null, shop = null, lot = null;
     await t.test("la page et les données sont réservées aux animateurs (et rôles du Stock)", async () => {
       plC = cookieOf(await plLog("0766666666", "1357", "10.3.0.1"));
       assert.strictEqual((await req("GET", "/api/dist", { cookie: plC })).status, 403, "un planteur n'a pas accès");
       assert.strictEqual((await req("GET", "/api/dist")).status, 401);
       animC = cookieOf(await login("anim@test.ci", "secret123", "10.3.0.1"));
+      assert.strictEqual((await req("GET", "/api/dist", { cookie: animC })).status, 402, "sans formule, la distribution reste fermée");
+      payCoops();
       const r = await req("GET", "/api/dist", { cookie: animC });
       assert.strictEqual(r.status, 200, r.text);
       assert.strictEqual(r.json.canWrite, true);
@@ -446,6 +454,7 @@ async function main() {
       const vC = cookieOf(await login("voisin@test.ci", "secret123", "10.3.0.2"));
       assert.strictEqual((await req("GET", "/api/dist", { cookie: vC })).status, 400, "il faut d'abord une coopérative");
       assert.strictEqual((await jpost("/api/coop/create", vC, { name: "Coop voisine" }, "10.3.0.2")).status, 200);
+      payCoops();
       const r = await req("GET", "/api/dist", { cookie: vC });
       assert.strictEqual(r.status, 200);
       assert.deepStrictEqual([r.json.sites.length, r.json.lots.length, r.json.parcels.filter((p) => p.id === dParcel).length], [0, 0, 0]);

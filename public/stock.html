@@ -239,6 +239,7 @@ async function boot(){
  }catch(e){
   if(e.status===401)notice('Connectez-vous à Terravive, puis rechargez cette page.','err');
   else if(e.status===403)notice("Accès refusé : votre compte n'a pas de rôle Stock. Vérifiez STOCK_ADMINS / STOCK_OPERATORS / STOCK_VIEWERS (ou ADMIN_EMAILS) sur Render.",'err');
+  else if(e.status===402){document.querySelector('main').innerHTML='<div class="card" style="padding:22px;margin:16px 0"><h2>Stock réservé à la formule coopérative</h2><p class="muted">'+esc(e.message)+'</p><p style="margin-top:14px"><a class="btn primary" href="/abonnement">Voir les formules</a> <a class="btn ghost" href="/cooperative">Ma coopérative</a></p></div>';}
   else notice(e.message||'Impossible de charger le module.','err');
  }
 }

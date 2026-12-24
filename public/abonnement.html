@@ -150,7 +150,7 @@
         if(!d.plans.length){ $("state").className="warn"; $("state").innerHTML='Créez d\'abord <a href="/cooperative">votre coopérative</a> : l\'abonnement est à son nom.'; return; }
         const other=wanted && !d.plans.some(function(x){ return x.id===wanted; });
         if(d.until) box("state","ok","Abonnement actif jusqu'au "+new Date(d.until).toLocaleDateString("fr-FR")+". Si vous payez maintenant, il est prolongé de "+d.days+" jours.");
-        else if(d.audience==="coop") box("state","warn","Choisissez la formule de votre coopérative « "+d.coop+" ».");
+        else if(d.audience==="coop") box("state","warn","Choisissez la formule de votre coopérative « "+d.coop+" ». Nous vérifions sa taille avec vous avant d'activer les outils.");
         else box("state","warn",(other?"Les formules coopérative sont réservées à l'animateur d'une coopérative. ":"")+"Diagnostics gratuits restants ce mois : "+d.remaining+" sur "+d.free+".");
         trvTarifs($("plans"), d.plans);
         document.querySelectorAll("[data-plan]").forEach(function(b){ b.addEventListener("click",function(){ choose(b.getAttribute("data-plan"),true); }); });

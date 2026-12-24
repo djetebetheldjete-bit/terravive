@@ -347,7 +347,16 @@
         + '<div class="err" id="coErr3"></div>'
       ) + '<div id="coopTools"></div>';
       wireLeave();
-      renderTools();
+      if(d.tools) renderTools();
+      else $("coopTools").innerHTML=card('<h2>Outils de la coopérative</h2><div class="muted">Le matériel partagé et les achats groupés s\'ouvrent quand votre coopérative a une formule active. Parlez-en à votre animateur. Votre compte planteur continue normalement.</div>');
+    }
+
+    // Sans formule active : l'animateur peut inviter, les outils attendent l'abonnement.
+    function planCard(){
+      return card('<h2>Ouvrez les outils de votre coopérative</h2>'
+        + '<div class="muted">Vous pouvez déjà inviter vos planteurs. Avec une formule active, vous ouvrez aussi :</div>'
+        + '<ul style="margin:10px 0 14px;padding-left:20px;line-height:1.7;"><li>Suivi des membres et de leurs cultures</li><li>Matériel partagé et achats groupés</li><li>Stock, récoltes et ventes</li><li>Carte des récoltes et des livraisons</li><li>Bilan d\'impact</li></ul>'
+        + '<div class="row"><a class="btn primary" href="/abonnement">Voir les formules</a></div>');
     }
 
     function renderAnimateur(d){
@@ -365,14 +374,13 @@
         + '</div>'
         + '<div class="invlink">Lien : <span id="coLink"></span></div>'
         + '<div class="qrbox" id="coQrBox"><canvas id="coQrCv" width="330" height="330" aria-label="QR code de l\'invitation"></canvas><div class="faint" style="margin-top:8px;">Le planteur le scanne avec l\'appareil photo de son téléphone.</div></div>'
-      ) + '<div id="coOverview">'+card('<div class="muted">Chargement des membres…</div>')+'</div>'
+      ) + (d.tools ? '<div id="coOverview">'+card('<div class="muted">Chargement des membres…</div>')+'</div>' : planCard())
         + '<div id="coopTools"></div>'
         + card('<div class="row"><button class="btn" id="coLeave" type="button" style="border-color:#c0392b;color:#c0392b;">Quitter / supprimer la coopérative</button></div><div class="err" id="coErr3"></div>');
       $("coCopy").addEventListener("click", function(){ try{ navigator.clipboard && navigator.clipboard.writeText(c.code); }catch(e){} this.textContent="Copié"; const t=this; setTimeout(function(){ t.textContent="Copier"; },1200); });
       wireShare(c);
       wireLeave();
-      loadOverview();
-      renderTools();
+      if(d.tools){ loadOverview(); renderTools(); }
     }
 
     function wireShare(c){
