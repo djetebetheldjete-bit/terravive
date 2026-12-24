@@ -96,7 +96,18 @@ const RL_MAX_AGE = 24 * 60 * 60 * 1000;
 setInterval(() => { const now = Date.now(); for (const k of Object.keys(RL)) { const arr = RL[k].filter((t) => now - t < RL_MAX_AGE); if (arr.length) RL[k] = arr; else delete RL[k]; } }, 10 * 60 * 1000).unref();
 // Code PIN des planteurs (4 à 8 chiffres) : au-delà de 20 échecs en 24 h, le numéro est bloqué pour la journée.
 const PIN_FAIL_LIMIT = 20, PIN_FAIL_WINDOW = 24 * 60 * 60 * 1000;
-function clientIp(req) { return String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || (req.socket && req.socket.remoteAddress) || "x"; }
+// Adresse du visiteur, pour les limites anti-abus. Le premier élément de X-Forwarded-For est choisi
+// par le visiteur lui-même (falsifiable) : on préfère l'en-tête posé par le réseau de Render (Cloudflare),
+// que le visiteur ne peut pas imposer. X-Forwarded-For ne sert qu'en secours (développement, tests).
+function clientIpSource(req) { return req.headers["cf-connecting-ip"] ? "cf-connecting-ip" : req.headers["true-client-ip"] ? "true-client-ip" : req.headers["x-forwarded-for"] ? "x-forwarded-for" : "socket"; }
+function clientIp(req) {
+  const edge = String(req.headers["cf-connecting-ip"] || req.headers["true-client-ip"] || "").trim();
+  if (edge) return edge.slice(0, 64);
+  return String(req.headers["x-forwarded-for"] || "").split(",")[0].trim().slice(0, 64) || (req.socket && req.socket.remoteAddress) || "x";
+}
+// Message d'erreur sûr : on ne renvoie au navigateur que les messages prévus pour lui (erreur portant un
+// statut HTTP), jamais le détail interne d'une exception (chemins, base, configuration).
+function safeErr(e, fallback) { if (e && e.status && e.message) return e.message; console.error("Erreur :", (e && e.stack) || e); return fallback; }
 
 // ---------- Accès Supabase (REST, sans dépendance) ----------
 async function sb(pathPart, opts = {}) {
@@ -167,6 +178,8 @@ function clearSessionCookie(res) { res.setHeader("Set-Cookie", `${SESSION_COOKIE
 // fournir ce code (onglet « Administrateur ») pour obtenir les droits admin dans sa session.
 // S'il n'est pas défini, le comportement reste celui d'avant (admin par e-mail seul).
 const ADMIN_CODE = (process.env.ADMIN_CODE || "").trim();
+// Comparaison à durée constante (le temps de réponse ne révèle pas combien de caractères sont justes).
+function sameSecret(a, b) { const x = crypto.createHash("sha256").update(String(a)).digest(), y = crypto.createHash("sha256").update(String(b)).digest(); return crypto.timingSafeEqual(x, y); }
 const ADMIN_UNLOCKED = new Set(); // jetons de session ayant fourni le bon code (mémoire ; réinit. au redémarrage)
 async function currentUser(req) {
   const t = parseCookies(req)[SESSION_COOKIE]; if (!t) return null;
@@ -1080,7 +1093,7 @@ async function handleRegister(req, res) {
     await autoAssignAnimator(user);
     const token = await createSession(user.id); setSessionCookie(res, token);
     sendJson(res, 200, { user: publicUser(user) });
-  } catch (e) { sendJson(res, 500, { error: e.message || "Erreur serveur." }); }
+  } catch (e) { sendJson(res, 500, { error: safeErr(e, "Erreur serveur.") }); }
 }
 async function handleLogin(req, res) {
   try {
@@ -1109,14 +1122,14 @@ async function handleLogin(req, res) {
     let unlocked = false;
     if (p.as === "admin" && ADMIN_CODE) {
       if (!isAdminEmail(user)) return sendJson(res, 403, { error: "Ce compte n'est pas un compte administrateur." });
-      if (String(p.code || "") !== ADMIN_CODE) return sendJson(res, 401, { error: "Code administrateur incorrect." });
+      if (!sameSecret(String(p.code || ""), ADMIN_CODE)) return sendJson(res, 401, { error: "Code administrateur incorrect." });
       unlocked = true;
     }
     const token = await createSession(user.id); setSessionCookie(res, token);
     if (unlocked) ADMIN_UNLOCKED.add(token);
     const u2 = Object.assign({}, user, { _adminUnlocked: unlocked || !ADMIN_CODE });
     sendJson(res, 200, { user: publicUser(u2) });
-  } catch (e) { sendJson(res, 500, { error: e.message || "Erreur serveur." }); }
+  } catch (e) { sendJson(res, 500, { error: safeErr(e, "Erreur serveur.") }); }
 }
 async function handleLogout(req, res) { const t = parseCookies(req)[SESSION_COOKIE]; if (t) ADMIN_UNLOCKED.delete(t); await deleteSession(t); clearSessionCookie(res); sendJson(res, 200, { ok: true }); }
 async function handleMe(req, res) { sendJson(res, 200, { user: publicUser(await currentUser(req)) }); }
@@ -1174,7 +1187,7 @@ async function handlePlan(req, res) {
     const rec = { id: newId(), user_id: user.id, title: crop + (clean.region ? " — " + clean.region : ""), crop, region: clean.region || null, area: clean.area || null, soil: clean.soil || null, season: clean.season || null, goal: clean.goal || null, notes: clean.notes || null, content, created_at: new Date().toISOString() };
     await savePlan(rec);
     reply(200, { plan: rec, reused: false });
-  } catch (e) { reply(e.status || 500, { error: e.message || "La génération a échoué." }); }
+  } catch (e) { reply(e.status || 500, { error: safeErr(e, "La génération a échoué.") }); }
 }
 // --- Fiche pratique terrain (version courte et imprimable de l'itinéraire) ---
 const FICHE_CACHE = new Map(); // repli si la colonne trv_plans.fiche n'existe pas encore
@@ -1832,7 +1845,7 @@ async function handleCoopMemberPlanCreate(req, res) {
     const rec = { id: newId(), user_id: memberId, title: crop + (clean.region ? " — " + clean.region : ""), crop, region: clean.region || null, area: clean.area || null, soil: clean.soil || null, season: clean.season || null, goal: clean.goal || null, notes: clean.notes || null, content, created_at: new Date().toISOString() };
     await savePlan(rec);
     sendJson(res, 200, { plan: rec, reused });
-  } catch (e) { sendJson(res, e.status || 500, { error: e.message || "La génération a échoué." }); }
+  } catch (e) { sendJson(res, e.status || 500, { error: safeErr(e, "La génération a échoué.") }); }
 }
 // --- Coopérative : matériel partagé + achats groupés (handlers) ---
 async function coopCtx(req) {
@@ -1955,7 +1968,7 @@ async function handleChat(req, res) {
     sendJson(res, 200, { reply });
     // Journal (après la réponse, sans bloquer) : ce que les cultivateurs cherchent à comprendre.
     logQuestion({ id: newId(), user_id: user.id, question: q.slice(0, 400), crop: (plan && plan.crop) || String(p.crop || "").slice(0, 80) || null, created_at: new Date().toISOString() });
-  } catch (e) { sendJson(res, e.status || 500, { error: e.message || "La réponse a échoué." }); }
+  } catch (e) { sendJson(res, e.status || 500, { error: safeErr(e, "La réponse a échoué.") }); }
 }
 // ---------- Diagnostic des maladies par photo ----------
 function diagnosticSystem() {
@@ -2016,7 +2029,7 @@ async function handleDiagnostic(req, res) {
     const diagnosis = await callClaude(diagnosticSystem(), [{ role: "user", content }], null, 2000);
     sendJson(res, 200, { diagnosis });
     logQuestion({ id: newId(), user_id: user.id, question: "[photo] " + (crop || "plante") + (desc ? " — " + desc.slice(0, 120) : ""), crop: crop || null, created_at: new Date().toISOString() });
-  } catch (e) { sendJson(res, e.status || 500, { error: e.message || "Le diagnostic a échoué." }); }
+  } catch (e) { sendJson(res, e.status || 500, { error: safeErr(e, "Le diagnostic a échoué.") }); }
 }
 // GET /api/admin/questions : journal des questions (réservé formateur).
 async function handleAdminQuestions(req, res) {
@@ -2136,7 +2149,7 @@ async function handleArduino(req, res) {
     const rec = { id: newId(), user_id: user.id, title: clean.kind + (clean.sector ? " — " + clean.sector : ""), kind: clean.kind, sector: clean.sector || null, need: clean.need || null, content, created_at: new Date().toISOString() };
     await saveDevice(rec);
     sendJson(res, 200, { device: rec, reused: false });
-  } catch (e) { sendJson(res, e.status || 500, { error: e.message || "La génération a échoué." }); }
+  } catch (e) { sendJson(res, e.status || 500, { error: safeErr(e, "La génération a échoué.") }); }
 }
 async function handleDevicesList(req, res) { const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Non connecté." }); sendJson(res, 200, { devices: await listDevicesForUser(user.id) }); }
 async function handleDeviceGet(req, res) {
@@ -2943,10 +2956,126 @@ async function qualityGuard(req, res, action) {
   return user;
 }
 
+
+// ---------- Maintenance (onglet admin de /quality) ----------
+// Erreurs récentes : on garde les 50 dernières, nettoyées de tout secret, pour l'onglet Maintenance.
+const RECENT_ERRORS = [];
+const SECRET_VALUES = [process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_API_KEYS, process.env.SUPABASE_KEY, process.env.VERTEA_TOKEN, process.env.ADMIN_CODE, process.env.OPEN_METEO_API_KEY]
+  .join(",").split(",").map((s) => s.trim()).filter((s) => s.length >= 6);
+function scrubSecrets(text) {
+  let t = String(text == null ? "" : text);
+  for (const v of SECRET_VALUES) t = t.split(v).join("[secret]");
+  return t.replace(/sk-ant-[A-Za-z0-9_\-]+/g, "[secret]").replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, "Bearer [secret]")
+    .replace(/eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*/g, "[jeton]").replace(/(token|key|password|pass|code)=([^&\s]+)/gi, "$1=[secret]");
+}
+const _consoleError = console.error.bind(console);
+console.error = function (...args) {
+  try {
+    const first = args.map((a) => (a && a.stack) ? String(a.stack).split("\n").slice(0, 2).join(" ") : (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
+    RECENT_ERRORS.push({ at: new Date().toISOString(), msg: scrubSecrets(first).slice(0, 300) });
+    if (RECENT_ERRORS.length > 50) RECENT_ERRORS.shift();
+  } catch (_) { /* ne jamais casser le journal */ }
+  _consoleError(...args);
+};
+
+// Identifiants de modèles Claude reconnus (liste de référence, décembre 2026).
+const KNOWN_MODELS = ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5", "claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
+  "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6", "claude-haiku-5-5", "claude-haiku-4-5"];
+
+// Tables et colonnes attendues, lues dans schema.sql (create table + alter table … add column).
+function expectedSchema() {
+  let sql = ""; try { sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"); } catch (_) { return {}; }
+  sql = sql.replace(/--[^\n]*/g, "");
+  const out = {};
+  const reCreate = /create table if not exists (\w+)\s*\(([\s\S]*?)\);/gi; let m;
+  while ((m = reCreate.exec(sql))) {
+    const cols = [];
+    for (const line of m[2].split(",")) {
+      const w = line.trim().split(/\s+/)[0];
+      if (w && /^[a-z_][a-z0-9_]*$/i.test(w) && !/^(primary|unique|constraint|foreign|check)$/i.test(w)) cols.push(w);
+    }
+    out[m[1]] = cols;
+  }
+  const reAlter = /alter table (\w+) add column if not exists (\w+)/gi;
+  while ((m = reAlter.exec(sql))) { (out[m[1]] = out[m[1]] || []).push(m[2]); }
+  return out;
+}
+async function checkSchema() {
+  if (!USE_DB) return { mode: "local", ok: true, problems: [] };
+  const exp = expectedSchema(); const problems = [];
+  for (const [table, cols] of Object.entries(exp)) {
+    try {
+      const r = await fetch(SUPABASE_URL + "/rest/v1/" + table + "?select=" + encodeURIComponent(cols.join(",")) + "&limit=0",
+        { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY }, signal: AbortSignal.timeout(8000) });
+      if (r.ok) continue;
+      const txt = await r.text();
+      if (r.status === 404 || /relation|does not exist|Could not find the table/i.test(txt) && !/column/i.test(txt)) problems.push({ table, missing: "table entière" });
+      else {
+        const missing = [];
+        for (const c of cols) {
+          const r2 = await fetch(SUPABASE_URL + "/rest/v1/" + table + "?select=" + c + "&limit=0", { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY }, signal: AbortSignal.timeout(8000) });
+          if (!r2.ok) missing.push(c);
+        }
+        problems.push({ table, missing: missing.length ? missing.join(", ") : "inconnu (HTTP " + r.status + ")" });
+      }
+    } catch (e) { problems.push({ table, missing: "injoignable" }); }
+  }
+  return { mode: "supabase", ok: problems.length === 0, tables: Object.keys(exp).length, problems };
+}
+async function probe(url, opts) {
+  const t0 = Date.now();
+  try {
+    const r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(8000) }, opts || {}));
+    return { ok: r.status < 500, status: r.status, ms: Date.now() - t0 };
+  } catch (e) { return { ok: false, status: 0, ms: Date.now() - t0, error: e && e.name === "TimeoutError" ? "délai dépassé" : "injoignable" }; }
+}
+async function handleQualityMaintenance(req, res) {
+  const user = await qualityGuard(req, res, "read"); if (!user) return;
+  if (qualityRole(user) !== "admin") return sendJson(res, 403, { error: "Réservé à l'administrateur." });
+  if (!qualityRateLimit(req, res, "maint", 6)) return;
+  const live = /[?&]live=1/.test(req.url || "");
+  let swVersion = "?";
+  try { const m = fs.readFileSync(path.join(__dirname, "public", "sw.js"), "utf8").match(/const VERSION = "([^"]+)"/); if (m) swVersion = m[1]; } catch (_) {}
+  const models = { principal: MODEL, secours: FALLBACK_MODEL };
+  const modelCheck = Object.entries(models).map(([role, id]) => ({ role, id, valide: KNOWN_MODELS.includes(id) }));
+  const ipSource = clientIpSource(req);
+  const out = {
+    time: new Date().toISOString(),
+    uptime_s: Math.round(process.uptime()),
+    node: process.version,
+    memory_mo: Math.round(process.memoryUsage().rss / 1048576),
+    sw_version: swVersion,
+    db: USE_DB ? "supabase" : "local",
+    config: {
+      "Clé IA (ANTHROPIC_API_KEY)": !!API_KEY,
+      "Base Supabase (SUPABASE_URL + SUPABASE_KEY)": USE_DB,
+      "Moteur satellite (VERTEA_TOKEN)": !!VERTEA_TOKEN,
+      "Administrateurs (ADMIN_EMAILS)": ADMIN_EMAILS.length > 0,
+      "Code administrateur (ADMIN_CODE)": !!ADMIN_CODE,
+      "Cookies sécurisés (HTTPS)": !!COOKIE_SECURE
+    },
+    models: modelCheck,
+    ip_source: { header: ipSource, ok: ipSource === "cf-connecting-ip" || ipSource === "true-client-ip" },
+    errors: RECENT_ERRORS.slice(-20).reverse()
+  };
+  if (live) {
+    const [schema, ia, vertea, meteo] = await Promise.all([
+      checkSchema(),
+      API_KEY ? probe((process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "") + "/v1/models", { headers: { "x-api-key": API_KEY, "anthropic-version": "2023-06-01" } }) : Promise.resolve({ ok: false, status: 0, error: "clé absente" }),
+      probe(VERTEA_URL + "/"),
+      probe((process.env.OPEN_METEO_FORECAST_URL || "https://api.open-meteo.com").replace(/\/$/, "") + "/v1/forecast?latitude=5.35&longitude=-4.0&current=temperature_2m")
+    ]);
+    if (ia.status === 401 || ia.status === 403) { ia.ok = false; ia.error = "clé refusée"; }
+    out.schema = schema;
+    out.services = { "IA (Anthropic)": ia, "Moteur satellite (Vertea)": vertea, "Météo (Open-Meteo)": meteo };
+  }
+  qualityLog("maintenance", user, live ? "test complet" : "consultation").catch(() => {});
+  sendJson(res, 200, out);
+}
 // ---------- Limitation de débit simple (en mémoire, anti-abus) ----------
 const QG_RATE = new Map();
 function qualityRateLimit(req, res, key, maxPerMin) {
-  const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").toString().split(",")[0].trim();
+  const ip = clientIp(req);
   const bucket = key + ":" + ip;
   const now = Date.now();
   const entry = QG_RATE.get(bucket) || { count: 0, reset: now + 60000 };
@@ -3968,12 +4097,43 @@ process.on("uncaughtException", (e) => console.error("Exception non gérée :", 
 // Purge horaire du limiteur de débit : on oublie les clés sans activité depuis 24 h.
 setInterval(() => { const now = Date.now(); for (const k of Object.keys(RL)) { const a = RL[k]; if (!a.length || now - a[a.length - 1] > 24 * 60 * 60 * 1000) delete RL[k]; } }, 60 * 60 * 1000).unref();
 
+// Politique de sécurité du contenu : scripts, styles et connexions limités à Terravive et aux services
+// réellement utilisés (Leaflet sur cdnjs, météo Open-Meteo, recherche de lieu Nominatim). Les images
+// restent ouvertes en https (fonds de carte, couches satellite Earth Engine).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob:",
+  "font-src 'self' data: https://cdnjs.cloudflare.com",
+  "connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org https://cdnjs.cloudflare.com",
+  "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'",
+  "frame-ancestors 'self'", "form-action 'self'"
+].join("; ");
+// Une requête de navigateur envoie l'en-tête Origin ; s'il est présent, il doit désigner ce site.
+// Sans Origin (capteur Arduino, outil en ligne de commande), il n'y a pas de cookie de navigateur à détourner.
+function sameOriginOk(req) {
+  const o = req.headers.origin;
+  if (o === undefined) return true;
+  let host = null; try { host = new URL(String(o)).host; } catch (e) { return false; }
+  const own = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  return !!own && host === own;
+}
 const server = http.createServer((req, res) => {
   // En-têtes de sécurité communs à toutes les réponses.
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  if (COOKIE_SECURE) res.setHeader("Strict-Transport-Security", "max-age=15552000");
+  res.setHeader("Content-Security-Policy", CSP);
+  res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  if (COOKIE_SECURE) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  // Une adresse contenant un caractère nul est une tentative de contournement : refus net.
+  if ((req.url || "").includes("\0") || /%00/i.test(req.url || "")) { res.writeHead(400, { "content-type": "text/plain; charset=utf-8" }); return res.end("Adresse invalide."); }
+  // Protection contre les requêtes forgées depuis un autre site (CSRF) : toute action qui modifie
+  // quelque chose et qui vient d'un navigateur doit venir de Terravive même.
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !sameOriginOk(req)) return sendJson(res, 403, { error: "Requête refusée : elle ne vient pas de Terravive." });
   routeRequest(req, res).catch((err) => failRequest(res, err));
 });
 async function routeRequest(req, res) {
@@ -4100,6 +4260,7 @@ async function routeRequest(req, res) {
   if (req.method === "GET" && url === "/api/quality/logs") return handleQualityLogs(req, res);
   if (req.method === "POST" && url === "/api/quality/suggest") return handleQualitySuggest(req, res);
   if (req.method === "POST" && url === "/api/quality/tests") return handleQualityTests(req, res);
+  if (req.method === "GET" && url === "/api/quality/maintenance") return handleQualityMaintenance(req, res);
   if (req.method === "GET") return serveStatic(req, res);
   res.writeHead(405); res.end("Méthode non autorisée");
 }

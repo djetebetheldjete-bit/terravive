@@ -1,5 +1,26 @@
 # Journal des versions — Terravive
 
+## v9.2 — 24 décembre 2026 : sécurité renforcée et onglet Maintenance
+
+**Tests d'intrusion** (serveur local, données jetables) : accès sans connexion, accès aux données d'un autre compte, routes d'administration, traversée de dossiers, injection de scripts (XSS) sur 14 pages, force brute du code admin, sessions forgées. Les attaques graves échouent toutes. Trois faiblesses ont été trouvées et corrigées :
+- **Limites anti-abus contournables** : en changeant l'en-tête `X-Forwarded-For`, on pouvait créer des comptes sans limite. L'adresse réelle est maintenant lue dans `cf-connecting-ip` (donné par Cloudflare devant Render).
+- **Requêtes forgées depuis un autre site (CSRF)** : toute action (POST/DELETE…) venant d'un autre site est refusée (403).
+- **Adresse avec caractère nul** (`/%00`) : provoquait une erreur serveur ; elle renvoie maintenant 400.
+
+Durcissement en plus :
+- politique de sécurité du contenu (CSP), `Permissions-Policy`, `Cross-Origin-Opener-Policy` et HSTS sur un an ;
+- comparaison du code administrateur à temps constant ;
+- les messages d'erreur internes ne sont plus renvoyés aux visiteurs.
+
+**Test permanent** : `test/test-securite.js` rejoue ces attaques à chaque `npm test` (30 vérifications).
+
+**Onglet Maintenance** dans Quality Guard (administrateur seulement) :
+- uptime, version du cache, mémoire ;
+- configuration présente ou absente (sans jamais afficher un secret) ;
+- validité des noms de modèles d'IA ;
+- fiabilité de l'adresse des visiteurs ;
+- bouton « Tester maintenant » : IA, moteur satellite, météo, et tables et colonnes Supabase attendues par `schema.sql` ;
+- dernières erreurs du serveur, nettoyées de tout secret.
 ## v9.1 — 24 décembre 2026 : mode retour
 Retour d'utilisation : « quand on se trompe d'action ou d'onglet, on ne peut pas revenir en arrière ».
 - **Bouton retour du téléphone** : dans l'espace planteur (Vos parcelles → Aujourd'hui → Votre travail, Profil) et dans le tableau de bord (les 4 onglets), chaque écran ouvert est ajouté à l'historique. Le bouton retour du téléphone ou du navigateur ramène à l'écran ou à l'onglet précédent, au lieu de quitter l'application. Les boutons « ← Retour » de l'écran suivent le même chemin.
