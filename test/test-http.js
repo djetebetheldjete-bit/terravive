@@ -65,6 +65,19 @@ async function main() {
       for (const u of ["/manifest.webmanifest", "/sw.js", "/logo.png", "/mobile.css"]) assert.strictEqual((await req("GET", u)).status, 200, u);
       JSON.parse((await req("GET", "/manifest.webmanifest")).text);
     });
+    await t.test("mode retour : bouton retour du téléphone et « Annuler » branchés", async () => {
+      const js = await req("GET", "/retour.js");
+      assert.strictEqual(js.status, 200, "/retour.js doit être servi");
+      assert.ok(js.text.includes("window.trvUndo"), "retour.js doit fournir trvUndo");
+      const pl = (await req("GET", "/planteur")).text, tb = (await req("GET", "/tableau")).text;
+      for (const [n, h] of [["planteur", pl], ["tableau", tb]]) {
+        assert.ok(h.includes('src="/retour.js"'), n + " doit charger /retour.js");
+        assert.ok(h.includes("history.pushState") && h.includes("popstate"), n + " : le bouton retour du téléphone doit revenir à l'écran précédent");
+        assert.ok(h.includes("trvUndo("), n + " doit proposer « Annuler »");
+      }
+      assert.ok(tb.includes('id="tback"'), "le tableau de bord doit avoir un bouton « Retour »");
+      assert.ok((await req("GET", "/sw.js")).text.includes('"/retour.js"'), "retour.js doit être gardé hors ligne");
+    });
     await t.test("la vue planteur est branchée sur les vraies données (aucune donnée inventée)", async () => {
       const html = (await req("GET", "/planteur")).text;
       for (const api of ["/api/auth/me", "/api/parcels", "/api/today", "/api/fieldlog"]) assert.ok(html.includes(api), "la vue planteur doit appeler " + api);
