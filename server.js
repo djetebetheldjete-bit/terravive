@@ -13,6 +13,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 const SOL = require("./lib/sol");
 const SOL_SRC = require("./lib/sol-sources");
 const { esp32Sketch } = require("./lib/esp32-sketch");
@@ -2664,12 +2665,35 @@ function serveStatic(req, res) {
   // Vidéos : envoi en flux, avec prise en charge des requêtes partielles (Range) — indispensable
   // pour la lecture sur iPhone/Safari et pour avancer dans la vidéo sans tout télécharger.
   if (/\.(mp4|webm)$/i.test(filePath)) return serveMedia(req, res, filePath);
-  fs.readFile(filePath, (err, content) => {
-    if (err) { res.writeHead(404); return res.end("Page introuvable"); }
-    res.writeHead(200, { "content-type": MIME[path.extname(filePath)] || "application/octet-stream" });
-    res.end(content);
+  fs.stat(filePath, (serr, st) => {
+    if (serr || !st.isFile()) { res.writeHead(404); return res.end("Page introuvable"); }
+    const key = filePath + ":" + st.mtimeMs + ":" + st.size;
+    const hit = STATIC_CACHE.get(filePath);
+    const send = (entry) => {
+      const type = MIME[path.extname(filePath)] || "application/octet-stream";
+      // no-cache = le navigateur garde le fichier mais redemande s'il a changé (réponse 304 très légère)
+      const h = { "content-type": type, "etag": entry.etag, "cache-control": "no-cache", "vary": "Accept-Encoding" };
+      if (req.headers["if-none-match"] === entry.etag) { res.writeHead(304, h); return res.end(); }
+      const gz = entry.gz && /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+      if (gz) h["content-encoding"] = "gzip";
+      const body = gz ? entry.gz : entry.raw;
+      h["content-length"] = body.length;
+      res.writeHead(200, h);
+      res.end(req.method === "HEAD" ? undefined : body);
+    };
+    if (hit && hit.key === key) return send(hit);
+    fs.readFile(filePath, (err, content) => {
+      if (err) { res.writeHead(404); return res.end("Page introuvable"); }
+      const ext = path.extname(filePath).toLowerCase();
+      // Pages et scripts compressés (≈ 4 fois plus légers sur le réseau mobile).
+      const gzOk = /^\.(html|js|css|json|svg|webmanifest|txt|xml|md)$/.test(ext) && content.length > 1024;
+      const entry = { key, raw: content, etag: '"' + crypto.createHash("sha1").update(content).digest("base64").slice(0, 20) + '"', gz: gzOk ? zlib.gzipSync(content, { level: 9 }) : null };
+      if (content.length < 3 * 1024 * 1024) STATIC_CACHE.set(filePath, entry);
+      send(entry);
+    });
   });
 }
+const STATIC_CACHE = new Map();
 
 function serveMedia(req, res, filePath) {
   fs.stat(filePath, (err, st) => {
