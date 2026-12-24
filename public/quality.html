@@ -357,7 +357,7 @@ async function loadMaint(live){
         +'<p class="muted small">Si la source préférée échoue (accès bloqué, fin d\'essai, panne), Terravive passe tout seul sur l\'autre, dans les deux sens.</p>';
     }
     if(d.services){
-      x+='<h3>Services externes</h3><ul class="rank">'+Object.entries(d.services).map(([k,s])=>'<li>'+ok(s.ok)+' '+esc(k)+' — <span class="muted">'+(s.ok?s.ms+' ms':esc(s.error||('HTTP '+s.status)))+'</span></li>').join('')+'</ul>';
+      x+='<h3>Services externes</h3><ul class="rank">'+Object.entries(d.services).map(([k,s])=>'<li>'+ok(s.ok)+' '+esc(k)+' — <span class="muted">'+(s.ok?s.ms+' ms'+(s.note?' — '+esc(s.note):''):esc(s.error||('HTTP '+s.status)))+'</span></li>').join('')+'</ul>';
       const sc=d.schema;x+='<h3>Base de données (schema.sql)</h3>'+(sc.mode==='local'?'<p class="muted">Stockage local : rien à vérifier.</p>':sc.ok?'<p>'+ok(true)+' Les '+sc.tables+' tables et toutes leurs colonnes sont présentes.</p>':'<p>'+ok(false)+' Il manque des éléments. Recollez <code>schema.sql</code> dans Supabase → SQL Editor → Run.</p><ul class="rank">'+sc.problems.map(p=>'<li><code>'+esc(p.table)+'</code> : '+esc(p.missing)+'</li>').join('')+'</ul>');
     }else x+='<p class="muted">Cliquez « Tester maintenant » pour vérifier l\'IA, le satellite, la météo et la base de données.</p>';
     x+='<h3>Erreurs récentes du serveur</h3>'+(d.errors.length?'<ul class="rank">'+d.errors.map(e=>'<li><span class="muted small">'+esc(new Date(e.at).toLocaleString('fr-FR'))+'</span><br>'+esc(e.msg)+'</li>').join('')+'</ul>':'<p>'+ok(true)+' Aucune erreur depuis le dernier démarrage.</p>');

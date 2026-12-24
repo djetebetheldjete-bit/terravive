@@ -2562,9 +2562,11 @@ async function handlePlanetTile(req, res, rest) {
   const m = /^([A-Za-z0-9_]{6,80})\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/.exec(rest || "");
   if (!m || !PLANET_KEY) { res.writeHead(404); return res.end(); }
   if (!rateOk("ptile:" + user.id, 4000, 24 * 60 * 60 * 1000)) { res.writeHead(429); return res.end(); }
-  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]);
+  // Le service de tuiles Planet accepte la clé en paramètre « api_key » (en plus de l'en-tête) : la requête part du serveur, la clé n'est jamais vue par le navigateur.
+  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]) + (PLANET_TILE_URL.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(PLANET_KEY);
   const r = await planetFetch(url, {}, 15000);
   if (r.status !== 200) {
+    console.error("Tuile Planet refusée : HTTP " + r.status + " (z" + m[2] + ")");
     if (r.status === 401 || r.status === 403 || r.status === 429 || r.status === 0 || r.status >= 500) { IMG_SWITCH.fail("planet", r.status); imgFailAlert("planet", r.status, IMG.failureReason(r.status)); }
     res.writeHead(r.status === 404 ? 404 : 502); return res.end();
   }
@@ -3187,12 +3189,14 @@ async function checkSchema() {
   }
   return { mode: "supabase", ok: problems.length === 0, tables: Object.keys(exp).length, problems };
 }
-async function probe(url, opts) {
+async function probe(url, opts, timeoutMs) {
   const t0 = Date.now();
   try {
-    const r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(8000) }, opts || {}));
-    return { ok: r.status < 500, status: r.status, ms: Date.now() - t0 };
-  } catch (e) { return { ok: false, status: 0, ms: Date.now() - t0, error: e && e.name === "TimeoutError" ? "délai dépassé" : "injoignable" }; }
+    const r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(timeoutMs || 8000) }, opts || {}));
+    const out = { ok: r.status < 500, status: r.status, ms: Date.now() - t0 };
+    if (r.status >= 400) { try { const j = await r.json(); const m = j && j.error && (j.error.message || j.error.type); if (m) out.detail = String(m).slice(0, 160); } catch (_) {} }
+    return out;
+  } catch (e) { return { ok: false, status: 0, ms: Date.now() - t0, error: e && e.name === "TimeoutError" ? "délai dépassé (" + Math.round((timeoutMs || 8000) / 1000) + " s)" : "injoignable" }; }
 }
 async function handleQualityMaintenance(req, res) {
   const user = await qualityGuard(req, res, "read"); if (!user) return;
@@ -3229,7 +3233,7 @@ async function handleQualityMaintenance(req, res) {
     const [schema, ia, vertea, meteo] = await Promise.all([
       checkSchema(),
       API_KEY ? probe((process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "") + "/v1/models", { headers: { "x-api-key": API_KEY, "anthropic-version": "2023-06-01" } }) : Promise.resolve({ ok: false, status: 0, error: "clé absente" }),
-      probe(VERTEA_URL + "/"),
+      probe(VERTEA_URL + "/", {}, 75000),
       probe((process.env.OPEN_METEO_FORECAST_URL || "https://api.open-meteo.com").replace(/\/$/, "") + "/v1/forecast?latitude=5.35&longitude=-4.0&current=temperature_2m")
     ]);
     if (PLANET_KEY) {
@@ -3237,7 +3241,10 @@ async function handleQualityMaintenance(req, res) {
       const pl = await planetLatest({ bbox: [-5.30, 6.80, -5.25, 6.85] }); // petite zone test près de Yamoussoukro
       out.planet_test = pl.ok || pl.empty ? { ok: true, ms: Date.now() - t0, note: pl.ok ? "image du " + pl.data.date + " trouvée" : "accès OK, aucune image récente sur la zone test" } : { ok: false, ms: Date.now() - t0, error: IMG.failureReason(pl.status) };
     } else out.planet_test = { ok: false, error: "clé PLANET_API_KEY absente" };
-    if (ia.status === 401 || ia.status === 403) { ia.ok = false; ia.error = "clé refusée"; }
+    if (ia.status === 401 || ia.status === 403) { ia.ok = false; ia.error = "clé refusée (HTTP " + ia.status + ")" + (ia.detail ? " — " + ia.detail : ""); }
+    else if (ia.status === 429) { ia.ok = false; ia.error = "limite atteinte ou crédit épuisé (HTTP 429)" + (ia.detail ? " — " + ia.detail : ""); }
+    else if (!ia.ok && ia.status) ia.error = "HTTP " + ia.status + (ia.detail ? " — " + ia.detail : "");
+    if (vertea.ok && vertea.ms > 8000) vertea.note = "le moteur dormait (plan gratuit Render) : réveillé en " + Math.round(vertea.ms / 1000) + " s";
     out.schema = schema;
     out.services = { "IA (Anthropic)": ia, "Moteur satellite (Vertea, Sentinel-2)": vertea, "Images Planet": out.planet_test, "Météo (Open-Meteo)": meteo };
   }
