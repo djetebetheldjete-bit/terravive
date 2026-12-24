@@ -1,0 +1,145 @@
+/* Tableau de bord « Élégant » : bandeau, menu, onglets, étapes, compteurs (thème Nature). */
+/* Barre latérale : vert profond avec un léger relief de feuillage */
+:is(html:not([data-theme]),html[data-theme="nature"]) .side{
+  background:
+    radial-gradient(420px 300px at 0% 100%, rgba(231,178,74,.16), transparent 70%),
+    radial-gradient(380px 380px at 110% 0%, rgba(34,197,94,.18), transparent 70%),
+    linear-gradient(180deg,#0F3420 0%,#0A2515 100%);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.05);
+}
+:is(html:not([data-theme]),html[data-theme="nature"]) .side .brand{ letter-spacing:.2px; font-size:20px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu a{ position:relative; border-radius:12px; min-height:44px; transition:background .2s var(--ease),color .2s var(--ease),transform .2s var(--ease); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu a:hover{ background:rgba(255,255,255,.07); transform:translateX(2px); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu a.active{
+  background:linear-gradient(90deg,rgba(231,178,74,.22),rgba(255,255,255,.06));
+  color:#fff; box-shadow:inset 0 0 0 1px rgba(231,178,74,.35);
+}
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu a.active::before{ content:""; position:absolute; left:-14px; top:10px; bottom:10px; width:4px; border-radius:0 4px 4px 0; background:var(--gold); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu a.active svg{ color:var(--gold); opacity:1; }
+
+/* En-tête : salutation mise en valeur */
+:is(html:not([data-theme]),html[data-theme="nature"]) .head h1{ font-size:2rem; letter-spacing:-.5px; color:var(--deep); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head .sub{ font-weight:600; color:var(--leaf); }
+
+/* Onglets : pastille glissante */
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs{ border-radius:18px; padding:6px; background:rgba(255,255,255,.75); backdrop-filter:saturate(1.4) blur(8px); box-shadow:var(--shadow); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs button{ border-radius:13px; min-height:46px; transition:background .25s var(--ease),color .25s var(--ease),box-shadow .25s var(--ease); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs button:hover{ background:var(--surface2); color:var(--deep); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs button[aria-selected="true"]{
+  background:linear-gradient(135deg,#1A8F47 0%,#0F6B33 100%); color:#fff;
+  box-shadow:0 6px 16px -4px rgba(21,128,61,.55), inset 0 -3px 0 var(--gold);
+}
+
+/* Cartes et tuiles : coins plus doux, ombre en couches, léger soulèvement */
+:is(html:not([data-theme]),html[data-theme="nature"]) .card,:is(html:not([data-theme]),html[data-theme="nature"]) .tile{ border-radius:var(--r-lg); border-color:var(--line); box-shadow:var(--shadow); transition:transform .25s var(--ease),box-shadow .25s var(--ease); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile:hover,:is(html:not([data-theme]),html[data-theme="nature"]) .card:hover{ box-shadow:var(--shadow-hi); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile:hover{ transform:translateY(-3px); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile{ position:relative; overflow:hidden; padding:18px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile::after{ content:""; position:absolute; right:-40px; top:-40px; width:120px; height:120px; border-radius:50%; background:radial-gradient(circle,rgba(21,128,61,.08),transparent 70%); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile .ic{ width:46px; height:46px; border-radius:14px; background:linear-gradient(135deg,#E9F6EC,#D3ECD9); color:var(--leaf); box-shadow:inset 0 0 0 1px rgba(21,128,61,.12); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(2) .ic{ background:linear-gradient(135deg,#FFF3DC,#FBE2B0); color:#A1620A; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(3) .ic{ background:linear-gradient(135deg,#E5F2FB,#CDE5F6); color:#1F6FA8; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(4) .ic{ background:linear-gradient(135deg,#F2ECFB,#E1D6F5); color:#6B47B0; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile .lab{ text-transform:uppercase; letter-spacing:.6px; font-size:.72rem; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tile .val{ font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-weight:800; font-size:2.2rem; letter-spacing:-1px; font-variant-numeric:tabular-nums; color:var(--deep); }
+:is(html:not([data-theme]),html[data-theme="nature"]) h2.ct{ font-size:1.25rem; letter-spacing:-.2px; }
+
+/* « Bien démarrer » : carte d'accueil chaleureuse */
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide{
+  border:0; color:#fff;
+  background:
+    radial-gradient(500px 240px at 100% 0%, rgba(231,178,74,.35), transparent 65%),
+    linear-gradient(135deg,#145C31 0%,#0D3B20 100%);
+  box-shadow:0 20px 40px -18px rgba(13,59,32,.6);
+}
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide h2.ct{ color:#fff; font-size:1.45rem; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide .muted{ color:rgba(255,255,255,.78); }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide .bar{ background:rgba(255,255,255,.15)!important; height:8px; border-radius:99px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide .bar i{ background:linear-gradient(90deg,var(--gold),#F6D38A)!important; border-radius:99px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li{ background:rgba(255,255,255,.07)!important; border:1px solid rgba(255,255,255,.12)!important; border-radius:16px!important; color:#fff; transition:background .2s var(--ease),transform .2s var(--ease); }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li:hover{ background:rgba(255,255,255,.12)!important; transform:translateX(3px); }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li .muted,:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li small,:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li span{ color:rgba(255,255,255,.78); }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li b,:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li strong{ color:#fff; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide .btn.primary{ background:var(--gold); border-color:var(--gold); color:#3A2606; }
+
+/* Conseil du jour */
+:is(html:not([data-theme]),html[data-theme="nature"]) .tipbar{ border-radius:var(--r-lg)!important; background:linear-gradient(135deg,#FFF8E8,#FFFFFF)!important; border:1px solid #F1E2BC!important; }
+
+/* Apparition douce des blocs (désactivée si l'utilisateur limite les animations) */
+@keyframes trvRise{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
+@media (prefers-reduced-motion:no-preference){
+  :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile,:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide,:is(html:not([data-theme]),html[data-theme="nature"]) .cols>*{ animation:trvRise .5s var(--ease) both; }
+  :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(2){ animation-delay:.06s } :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(3){ animation-delay:.12s } :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(4){ animation-delay:.18s }
+}
+@media (max-width:560px){ :is(html:not([data-theme]),html[data-theme="nature"]) .head h1{ font-size:1.6rem; } :is(html:not([data-theme]),html[data-theme="nature"]) .tile .val{ font-size:1.9rem; } }
+
+/* ===== Terre vivante v2 : refonte (typographie + mise en page) ===== */
+:is(html:not([data-theme]),html[data-theme="nature"]) .side .brand,:is(html:not([data-theme]),html[data-theme="nature"]) h2.ct,:is(html:not([data-theme]),html[data-theme="nature"]) h4{ font-family:var(--f-display)!important; font-variation-settings:"SOFT" 100,"WONK" 0; }
+
+/* --- Barre latérale : rubriques + carte profil --- */
+:is(html:not([data-theme]),html[data-theme="nature"]) .side{ padding:22px 16px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .side .brand{ font-size:23px; font-weight:650; letter-spacing:-.3px; padding:2px 6px 20px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu{ display:flex; flex-direction:column; gap:2px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .menu a{ font-weight:600; font-size:.93rem; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .side .foot{ background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:12px; opacity:1; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #acctFoot{ display:flex; align-items:center; gap:10px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #acctFoot .who{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #acctFoot .av{ width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,var(--gold),#F6D38A); color:#3A2606; display:grid; place-items:center; font-weight:800; flex:none; }
+
+/* --- Bandeau d'accueil (héros) --- */
+:is(html:not([data-theme]),html[data-theme="nature"]) .head{ position:relative; overflow:hidden; align-items:center; padding:30px 32px; margin-bottom:20px; border-radius:28px; color:#fff;
+  background:
+    radial-gradient(600px 300px at 85% 120%, rgba(231,178,74,.55), transparent 60%),
+    linear-gradient(120deg,#0F5A2E 0%,#13733B 45%,#1E8A49 100%);
+  box-shadow:0 24px 48px -24px rgba(15,90,46,.7); min-height:190px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head::after{ content:""; position:absolute; right:0; bottom:0; width:min(520px,60%); height:100%; pointer-events:none; opacity:.95;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 200' preserveAspectRatio='xMaxYMax slice'><circle cx='190' cy='150' r='22' fill='%23F6D38A'/><circle cx='190' cy='150' r='36' fill='%23F6D38A' opacity='.18'/><path d='M0 170 C90 120 170 150 250 120 S410 80 520 110 V200 H0Z' fill='%230B4A25' opacity='.55'/><path d='M0 190 C110 150 210 175 300 150 S440 130 520 150 V200 H0Z' fill='%23083A1D'/><g stroke='%23F6D38A' stroke-width='2' opacity='.55' fill='none'><path d='M330 200 Q360 165 395 160'/><path d='M360 200 Q395 170 440 168'/><path d='M390 200 Q430 178 485 178'/></g></svg>") right bottom/cover no-repeat; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head > *{ position:relative; z-index:1; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head h1{ color:#fff!important; font-size:2.6rem!important; font-weight:600; letter-spacing:-1px; line-height:1.05; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head .sub{ color:rgba(255,255,255,.85)!important; font-size:1rem!important; margin-top:8px; font-weight:500; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head .sub::after{ content:" · Voici votre ferme aujourd'hui"; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head .btn{ background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.25); backdrop-filter:blur(6px); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head .theme-wrap{ align-self:flex-start; } :is(html:not([data-theme]),html[data-theme="nature"]) .head .theme-wrap label{ color:rgba(255,255,255,.8); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head select.theme{ background:rgba(255,255,255,.14); color:#fff; border-color:rgba(255,255,255,.25); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head select.theme option{ color:#10291A; }
+
+/* --- Onglets : icône au-dessus, pastille --- */
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs{ gap:4px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs button{ flex-direction:column; gap:4px; font-size:.86rem; font-weight:700; padding:10px 8px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs button svg,:is(html:not([data-theme]),html[data-theme="nature"]) .ttabs button [data-ico] svg{ width:22px; height:22px; }
+
+/* --- Bien démarrer : 3 cartes côte à côte --- */
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide{ padding:26px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide h2.ct{ font-size:1.7rem!important; font-weight:600; letter-spacing:-.5px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide ol{ grid-template-columns:repeat(3,1fr); gap:14px; counter-reset:s; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li{ flex-direction:column; align-items:flex-start; gap:10px; padding:18px!important; min-height:190px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li .n{ width:44px; height:44px; font-family:var(--f-display); font-size:1.35rem; font-weight:600; border-width:2px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li .t{ flex:1; display:flex; flex-direction:column; gap:4px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li .t b{ font-family:var(--f-display); font-weight:600; font-size:1.12rem; letter-spacing:-.2px; line-height:1.25; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li .btn{ width:100%; justify-content:center; }
+@media(max-width:900px){ :is(html:not([data-theme]),html[data-theme="nature"]) #startGuide ol{ grid-template-columns:1fr; } :is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li{ min-height:0; } }
+
+/* --- Compteurs : icône à gauche, gros chiffre, petite jauge --- */
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile{ display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto auto; column-gap:14px; align-items:center; padding:18px 18px 18px 22px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile .ic{ grid-row:1 / span 3; margin:0; width:54px; height:54px; border-radius:16px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile .ic svg{ width:26px; height:26px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile .lab{ font-size:.7rem; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile .val{ font-family:var(--f-body); font-weight:800; font-size:2rem; margin:0; line-height:1.1; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile .meta{ margin:0; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--leaf); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(2)::before{ background:#C98A12; } :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(3)::before{ background:#1F6FA8; } :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile:nth-child(4)::before{ background:#6B47B0; }
+
+:is(html:not([data-theme]),html[data-theme="nature"]) h2.ct{ font-size:1.35rem!important; font-weight:600; letter-spacing:-.3px; }
+:is(html:not([data-theme]),html[data-theme="nature"]) .tipbar b{ font-family:var(--f-display); font-weight:600; font-size:1.08rem; }
+
+@media(max-width:560px){
+  :is(html:not([data-theme]),html[data-theme="nature"]) .head{ padding:22px 20px 26px; border-radius:22px; min-height:170px; }
+  :is(html:not([data-theme]),html[data-theme="nature"]) .head h1{ font-size:2rem!important; }
+  :is(html:not([data-theme]),html[data-theme="nature"]) .head::after{ width:100%; opacity:.5; }
+  :is(html:not([data-theme]),html[data-theme="nature"]) .kpis .tile .val{ font-size:1.7rem; }
+}
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li{ flex-wrap:nowrap; }
+:is(html:not([data-theme]),html[data-theme="nature"]) #startGuide li .btn{ margin-left:0!important; flex:none!important; align-self:stretch; width:auto; }
+@media(max-width:560px){ :is(html:not([data-theme]),html[data-theme="nature"]) .head::after{ height:46%; opacity:.6; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 200' preserveAspectRatio='xMaxYMax slice'><path d='M0 170 C90 120 170 150 250 120 S410 80 520 110 V200 H0Z' fill='%230B4A25' opacity='.55'/><path d='M0 190 C110 150 210 175 300 150 S440 130 520 150 V200 H0Z' fill='%23083A1D'/></svg>"); } :is(html:not([data-theme]),html[data-theme="nature"]) .head{ padding-bottom:64px; } }
+:is(html:not([data-theme]),html[data-theme="nature"]) .head .sub:empty::after{ content:none; }
+

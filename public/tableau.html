@@ -61,6 +61,9 @@
   .menu a:hover{ background:rgba(255,255,255,.08); }
   :root[data-theme="clair"] .menu a:hover, :root[data-theme="terre"] .menu a:hover{ background:rgba(0,0,0,.05); }
   .menu a.active{ background:var(--sidebar-active); color:var(--sidebar-active-ink); }
+  #acctFoot{ display:flex; align-items:center; gap:10px; } #acctFoot .who{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #acctFoot .av{ width:34px; height:34px; border-radius:50%; background:var(--gold,#E7B24A); color:#3A2606; display:grid; place-items:center; font-weight:800; flex:none; }
+  .menu .sec{ font-size:.68rem; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; opacity:.55; padding:14px 12px 4px; }
   .side .foot{ margin-top:auto; font-size:.8rem; opacity:.8; padding:10px 8px 2px; }
 
   .main{ padding:22px 26px 48px; max-width:1400px; }
@@ -327,6 +330,8 @@ html.simple .adv{display:none!important}
   <link rel="stylesheet" href="/anim.css">
   <script src="/anim.js" defer></script>
   <link rel="stylesheet" href="/help.css">
+  <link rel="stylesheet" href="/elegant.css">
+  <link rel="stylesheet" href="/elegant-tableau.css">
   <script src="/help.js" defer></script>
 </head>
 <body>
@@ -335,12 +340,15 @@ html.simple .adv{display:none!important}
   <aside class="side">
     <a class="brand" href="/"><span class="emblem" aria-hidden="true"><img src="/logo.png" alt="Terravive" style="display:block;width:100%;height:100%;object-fit:contain"></span> Terravive</a>
     <nav class="menu">
+      <div class="sec">Mon exploitation</div>
       <a href="/tableau" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg> Tableau de bord</a>
       <a href="/app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V6a2 2 0 0 1 2-2h11l3 3v12.5"/><path d="M8 8h7M8 12h9M8 16h5"/></svg> Plan de culture</a>
       <a href="/planteur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5v-8.6"/><path d="M12 12.6c0-3.3-2.2-5.3-6.2-5.3 0 3.7 2.3 5.3 6.2 5.3z"/><path d="M12 10.4c0-2.9 2-4.8 5.8-4.8 0 3.3-2.1 4.8-5.8 4.8z"/><path d="M7.5 20.5h9"/></svg> Vue planteur</a>
+      <div class="sec">Outils</div>
       <a href="/arduino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="9" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/><path d="M2 12h2M20 12h2"/></svg> Automatisation</a>
       <a href="/conseiller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.9-.9L3 20l1.4-4.1A8.4 8.4 0 0 1 3.5 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg> Conseiller</a>
       <a href="/diagnostic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2 2 0 0 1 5 6.5h1.5l1-1.6h5l1 1.6H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12.5" cy="12.5" r="3.2"/></svg> Diagnostic photo</a>
+      <div class="sec">Entraide et aide</div>
       <a href="/cooperative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15 19a4.5 4.5 0 0 1 6 0"/></svg> Coopérative</a>
       <a href="/comprendre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 5.5V20.5"/><path d="M8 7h8M8 11h6"/></svg> Comprendre</a>
     </nav>
@@ -1950,7 +1958,7 @@ html.simple .adv{display:none!important}
     if(!me){ $("authNote").style.display="block"; $("board").style.display="none"; return; }
     // Nom du compte au-dessus du bouton de déconnexion (le bouton est statique dans le HTML,
     // il reste présent même si un script externe échoue à charger).
-    try{ var af=document.getElementById("acctFoot"); if(af&&me){ af.innerHTML='<strong style="color:#fff;font-weight:700;display:block;">'+esc(me.name||"Mon compte")+'</strong><span style="font-size:.78rem;opacity:.85;">'+esc(me.email||"")+'</span>'; } }catch(e){}
+    try{ var af=document.getElementById("acctFoot"); if(af&&me){ af.innerHTML='<span class="av" aria-hidden="true">'+esc(((me.name||me.email||"T").trim()).charAt(0).toUpperCase())+'</span><span class="who"><strong style="color:#fff;font-weight:700;display:block;">'+esc(me.name||"Mon compte")+'</strong><span style="font-size:.78rem;opacity:.85;">'+esc(me.email||"")+'</span></span>'; } }catch(e){}
     try{ const r=await fetch("/api/dashboard"); const d=await r.json(); if(r.ok) fillDashboard(d); }catch(e){}
     try{ const r=await fetch("/api/station"); const d=await r.json(); if(r.ok){ station=d.station; renderKey(); } }catch(e){}
     // Météo calculée côté navigateur (région du compte, ou position GPS si choisie).

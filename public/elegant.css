@@ -1,0 +1,32 @@
+/* Terravive — style « Élégant » (Terre vivante) : polices pour toutes les pages et tous les thèmes. */
+@font-face{ font-family:"Fraunces"; src:url(/fonts/fraunces-latin-full-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
+@font-face{ font-family:"Jakarta"; src:url(/fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2"); font-weight:200 800; font-display:swap; }
+:root{ --f-display:"Fraunces",Georgia,serif; --f-body:"Jakarta","Segoe UI",system-ui,sans-serif; }
+body{ font-family:var(--f-body); -webkit-font-smoothing:antialiased; }
+h1,h2,h3{ font-family:var(--f-display); font-optical-sizing:auto; font-variation-settings:"SOFT" 100,"WONK" 0; letter-spacing:-.3px; }
+button,input,select,textarea{ font-family:inherit; }
+/* Palette et finitions, seulement avec le thème « Nature » (le thème par défaut). */
+:is(html:not([data-theme]),html[data-theme="nature"]){
+  --leaf:#15803D; --deep:#0F3D22; --sun:#C98A12; --gold:#E7B24A;
+  --bg:#F3F8F1; --surface:#FFFFFF; --surface2:#F1F7EE; --line:#DDEBD8;
+  --ink:#10291A; --soft:#4B5D52; --faint:#7C8C82;
+  --sidebar:#0D2E1A; --sidebar-ink:#D7EBDD;
+  --r-lg:22px;
+  --shadow:0 1px 2px rgba(16,41,26,.05),0 8px 24px -6px rgba(16,41,26,.10);
+  --shadow-hi:0 2px 4px rgba(16,41,26,.06),0 18px 40px -10px rgba(16,41,26,.20);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+:is(html:not([data-theme]),html[data-theme="nature"]) body{
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgba(231,178,74,.16), transparent 60%),
+    radial-gradient(900px 600px at -10% 10%, rgba(21,128,61,.10), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+:is(html:not([data-theme]),html[data-theme="nature"]) .card,:is(html:not([data-theme]),html[data-theme="nature"]) .panel,:is(html:not([data-theme]),html[data-theme="nature"]) .tile{ border-radius:var(--r-lg); box-shadow:var(--shadow); transition:box-shadow .25s var(--ease),transform .25s var(--ease); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .btn{ border-radius:12px; min-height:44px; transition:transform .15s var(--ease),box-shadow .2s var(--ease),background .2s var(--ease); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .btn:active{ transform:scale(.97); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .btn.primary{ background:linear-gradient(135deg,#1A8F47,#0F6B33); border-color:transparent; color:#fff; box-shadow:0 6px 14px -6px rgba(21,128,61,.6); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .btn.primary:hover{ box-shadow:0 10px 20px -8px rgba(21,128,61,.7); }
+:is(html:not([data-theme]),html[data-theme="nature"]) .btn:focus-visible,:is(html:not([data-theme]),html[data-theme="nature"]) a:focus-visible,:is(html:not([data-theme]),html[data-theme="nature"]) button:focus-visible,:is(html:not([data-theme]),html[data-theme="nature"]) input:focus-visible,:is(html:not([data-theme]),html[data-theme="nature"]) select:focus-visible,:is(html:not([data-theme]),html[data-theme="nature"]) textarea:focus-visible{ outline:3px solid var(--gold); outline-offset:2px; }
+
