@@ -1,5 +1,14 @@
 # Journal des versions — Terravive
 
+## v9.4 — Planet ↔ Sentinel-2, alertes de fonctionnement, avis des utilisateurs
+
+- **Images satellite Planet (~3,7 m)** : nouveau bouton « Image nette » sur la carte. Terravive essaie la source préférée (Planet si la clé `PLANET_API_KEY` est configurée), puis bascule automatiquement sur Sentinel-2 si Planet est bloqué, en fin d'essai ou en panne — et dans l'autre sens si Sentinel-2/Vertea tombe. Une source en échec est mise au repos (1 h si accès refusé, 15 min si trop de requêtes, 10 min si panne). La clé Planet ne quitte jamais le serveur (tuiles relayées).
+- **Quality Guard → Maintenance** : état des deux sources, choix de la source préférée, bouton « Réactiver les sources au repos », test en direct de Planet.
+- **Alertes de fonctionnement** : la cloche de Quality Guard prévient l'administrateur en cas d'erreur serveur, de panne satellite (Planet ou Sentinel-2) ou de problème d'IA (clé refusée, service indisponible). Une alerte par type et par heure au plus.
+- **Avis des utilisateurs** : après 7 jours d'utilisation (`FEEDBACK_DAYS`), puis une fois par mois, un petit questionnaire demande si Terravive est facile, utile, et combien l'utilisateur serait prêt à payer. Résumé dans Quality Guard → « Avis des utilisateurs ». Un avis « difficile » ou « peu utile » prévient l'administrateur.
+- Nouvelles tables `trv_settings` et `trv_feedback` (exécuter `schema.sql` dans Supabase).
+- Tests : `test/test-imagerie.js` (23 tests, dont un faux serveur Planet). Cache hors-ligne v41.
+
 ## v9.3 — 24 décembre 2026 : une touche de jaune doré sur le tableau de bord
 
 Le tableau de bord reprend l'or de la page d'accueil (`#E7B24A`), seulement sur quelques repères :

@@ -87,6 +87,7 @@
 
   <section class="card" id="journalCard" style="margin-top:16px;display:none"><div class="section-head"><div><h2>Journal des actions</h2><div class="muted small">Traçabilité (sans aucun secret). Lecture seule.</div></div><button class="btn small" id="loadLogs" type="button">Afficher le journal</button></div><div id="logsBody" class="status">Cliquez « Afficher le journal ».</div></section>
 
+  <section class="card" id="avisCard" style="margin-top:16px"><div class="section-head"><div><h2>Avis des utilisateurs</h2><div class="muted small">Réponses au questionnaire proposé après quelques jours d'utilisation (puis une fois par mois).</div></div><button class="btn small" id="avisLoad" type="button">Afficher les avis</button></div><div id="avisBody" class="status">Cliquez « Afficher les avis ».</div></section>
   <section class="card" id="maintCard" style="margin-top:16px;display:none"><div class="section-head"><div><h2>Maintenance de Terravive</h2><div class="muted small">État du serveur, de la configuration et des services. Aucun secret n'est affiché, seulement « présent » ou « absent ».</div></div><div style="display:flex;gap:8px"><button class="btn small ghost" id="maintLoad" type="button">Actualiser</button><button class="btn small" id="maintLive" type="button">Tester maintenant</button></div></div><div id="maintBody" class="status">Cliquez « Actualiser » pour afficher l'état.</div></section>
   <section class="card" id="tests" style="margin-top:16px"><div class="section-head"><h2>Banc de vérifications</h2><span class="badge" id="testBadge">Prêt</span></div><p class="muted">Vérifications internes, exécutées sans appel à l'IA — aucun coût.</p><div id="testResults" class="status">Cliquez sur « Lancer les vérifications » pour les exécuter.</div></section>
  </div>
@@ -350,14 +351,39 @@ async function loadMaint(live){
     x+='<h3>Configuration</h3><ul class="rank">'+Object.entries(d.config).map(([k,v])=>'<li>'+ok(v)+' '+esc(k)+(v?'':' — <span class="muted">absent</span>')+'</li>').join('')+'</ul>';
     x+='<h3>Modèles d\'IA</h3><ul class="rank">'+d.models.map(m=>'<li>'+ok(m.valide)+' '+esc(m.role)+' : <code>'+esc(m.id)+'</code>'+(m.valide?'':' — <span class="muted">identifiant inconnu, à vérifier</span>')+'</li>').join('')+'</ul>';
     x+='<h3>Sécurité</h3><ul class="rank"><li>'+ok(d.ip_source.ok)+' Adresse des visiteurs lue via <code>'+esc(d.ip_source.header)+'</code>'+(d.ip_source.ok?' (fiable)':' — <span class="muted">en production on attend cf-connecting-ip ; les limites anti-abus seraient moins fiables</span>')+'</li></ul>';
+    if(d.imagerie){
+      x+='<h3>Images satellite (bascule automatique)</h3><ul class="rank">'+d.imagerie.map(i=>'<li>'+ok(i.configured&&!i.resting)+' '+esc(i.label)+(i.preferred?' — <b>source préférée</b>':'')+(!i.configured?' — <span class="muted">non configurée</span>':i.resting?' — <span class="muted">au repos jusqu\'à '+esc(new Date(i.resting_until).toLocaleTimeString('fr-FR'))+(i.last_error?' ('+esc(i.last_error.reason)+')':'')+'</span>':'')+'</li>').join('')+'</ul>'
+        +'<div class="toolbar"><span class="muted small">Source préférée :</span>'+d.imagerie.map(i=>'<button class="chip" type="button" data-imgpref="'+esc(i.source)+'" aria-pressed="'+(i.preferred?'true':'false')+'">'+esc(i.source==='planet'?'Planet':'Sentinel-2')+'</button>').join('')+'<button class="btn small ghost" type="button" id="imgReset">Réactiver les sources au repos</button></div>'
+        +'<p class="muted small">Si la source préférée échoue (accès bloqué, fin d\'essai, panne), Terravive passe tout seul sur l\'autre, dans les deux sens.</p>';
+    }
     if(d.services){
       x+='<h3>Services externes</h3><ul class="rank">'+Object.entries(d.services).map(([k,s])=>'<li>'+ok(s.ok)+' '+esc(k)+' — <span class="muted">'+(s.ok?s.ms+' ms':esc(s.error||('HTTP '+s.status)))+'</span></li>').join('')+'</ul>';
       const sc=d.schema;x+='<h3>Base de données (schema.sql)</h3>'+(sc.mode==='local'?'<p class="muted">Stockage local : rien à vérifier.</p>':sc.ok?'<p>'+ok(true)+' Les '+sc.tables+' tables et toutes leurs colonnes sont présentes.</p>':'<p>'+ok(false)+' Il manque des éléments. Recollez <code>schema.sql</code> dans Supabase → SQL Editor → Run.</p><ul class="rank">'+sc.problems.map(p=>'<li><code>'+esc(p.table)+'</code> : '+esc(p.missing)+'</li>').join('')+'</ul>');
     }else x+='<p class="muted">Cliquez « Tester maintenant » pour vérifier l\'IA, le satellite, la météo et la base de données.</p>';
     x+='<h3>Erreurs récentes du serveur</h3>'+(d.errors.length?'<ul class="rank">'+d.errors.map(e=>'<li><span class="muted small">'+esc(new Date(e.at).toLocaleString('fr-FR'))+'</span><br>'+esc(e.msg)+'</li>').join('')+'</ul>':'<p>'+ok(true)+' Aucune erreur depuis le dernier démarrage.</p>');
     body.innerHTML=x;
+    body.querySelectorAll('[data-imgpref]').forEach(b=>b.onclick=async()=>{try{await api('/api/quality/imagerie',{method:'POST',body:JSON.stringify({preferred:b.dataset.imgpref})});loadMaint(false);}catch(e){alert(e.message);}});
+    const rb=$('imgReset'); if(rb) rb.onclick=async()=>{try{await api('/api/quality/imagerie',{method:'POST',body:JSON.stringify({reset:true})});loadMaint(false);}catch(e){alert(e.message);}};
   }catch(e){body.innerHTML='<div class="status">'+esc(e.message)+'</div>';}
 }
+async function loadAvis(){
+  const b=$('avisBody');b.innerHTML='<div class="status"><span class="spin"></span>Chargement…</div>';
+  try{
+    const d=await api('/api/quality/feedback');
+    if(!d.total){b.innerHTML='<div class="empty">Aucun avis pour l\'instant. Le questionnaire apparaît aux utilisateurs après quelques jours d\'utilisation.</div>';return;}
+    const pct=(n)=>Math.round(n/d.total*100)+' %';
+    const P={gratuit:'Gratuit seulement',moins_1000:'< 1 000 FCFA',"1000_3000":'1 000 – 3 000 FCFA',plus_3000:'> 3 000 FCFA'};
+    let x='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 12px">'
+      +'<div class="card" style="padding:12px"><div class="metric-label">Avis reçus</div><div class="metric">'+d.total+'</div></div>'
+      +'<div class="card" style="padding:12px"><div class="metric-label">Utilité moyenne</div><div class="metric">'+(d.useful_avg??'—')+'<span class="muted small"> / 5</span></div></div>'
+      +'<div class="card" style="padding:12px"><div class="metric-label">Trouvent ça facile</div><div class="metric">'+pct(d.ease.facile)+'</div><div class="metric-note">moyen '+pct(d.ease.moyen)+' · difficile '+pct(d.ease.difficile)+'</div></div></div>';
+    x+='<h3 style="font-size:15px;margin:8px 0 4px">Prêts à payer par mois</h3><ul class="rank">'+Object.keys(P).map(k=>'<li><span>'+P[k]+'</span><b>'+d.price[k]+'</b></li>').join('')+'</ul>';
+    const E={facile:'😀 Facile',moyen:'😐 Moyen',difficile:'😟 Difficile'};
+    x+='<h3 style="font-size:15px;margin:14px 0 4px">Derniers avis</h3><ul class="rank">'+d.recent.map(f=>'<li style="display:block"><span class="muted small">'+esc(new Date(f.at).toLocaleDateString('fr-FR'))+'</span> — '+[f.ease?E[f.ease]:'',f.useful?'utilité '+f.useful+'/5':'',f.price?P[f.price]:''].filter(Boolean).map(esc).join(' · ')+(f.comment?'<br>« '+esc(f.comment)+' »':'')+'</li>').join('')+'</ul>';
+    b.innerHTML=x;
+  }catch(e){b.innerHTML='<div class="status">'+esc(e.message)+'</div>';}
+}
+$('avisLoad').addEventListener('click',loadAvis);
 $('maintLoad').addEventListener('click',()=>loadMaint(false));
 $('maintLive').addEventListener('click',()=>loadMaint(true));
 $('navMaint').addEventListener('click',()=>{$('maintCard').scrollIntoView({behavior:'smooth'});loadMaint(false);});

@@ -726,6 +726,8 @@ async function callClaude(system, messages, model, maxTokens, extra) {
   try { return await run(wanted); }
   catch (e) {
     if (e && e.status === 404 && wanted !== FALLBACK_MODEL) { console.error("Modèle " + wanted + " refusé par l'API, secours " + FALLBACK_MODEL + " :", e.message); return run(FALLBACK_MODEL); }
+    if (e && (e.status === 401 || e.status === 403)) opsAlert("ia_cle", "IA : la clé ANTHROPIC_API_KEY est refusée (HTTP " + e.status + "). Les plans de culture et le conseiller ne fonctionnent plus.");
+    else if (!e || !e.status || e.status === 429 || e.status >= 500) opsAlert("ia", "IA momentanément indisponible (" + ((e && e.status) ? "HTTP " + e.status : "injoignable") + "). Les utilisateurs voient un message d'erreur.", "important");
     throw e;
   }
 }
@@ -2439,6 +2441,15 @@ async function handleSat(req, res, op) {
   if (!zone) return sendJson(res, 400, { error: "Dessinez d'abord une parcelle valide sur la carte." });
   const body = Object.assign({}, p, zone); delete body.parcel_id;
   const r = await verteaCall(op, body);
+  if (r.status === 0 || r.status >= 500) {
+    IMG_SWITCH.fail("sentinel2", r.status); imgFailAlert("sentinel2", r.status, IMG.failureReason(r.status));
+    // Bascule : si l'analyse Sentinel-2 est impossible, on montre au moins l'image Planet récente de la parcelle.
+    if (op === "ndvi" && IMG_SWITCH.available("planet")) {
+      const pl = await planetLatest(zone);
+      if (pl.ok) { IMG_SWITCH.ok("planet"); return sendJson(res, 200, Object.assign({ bascule: "planet", source: "planet", label: IMG.LABELS.planet, message: "L'analyse de santé (Sentinel-2) est indisponible pour le moment : voici l'image Planet la plus récente de votre parcelle. Réessayez l'analyse plus tard." }, pl.data)); }
+      if (!pl.empty) { IMG_SWITCH.fail("planet", pl.status); imgFailAlert("planet", pl.status, IMG.failureReason(pl.status)); }
+    }
+  } else if (r.status === 200) IMG_SWITCH.ok("sentinel2");
   if (r.status !== 200 || !r.json || r.json.erreur) return sendJson(res, r.status && r.status !== 200 ? (r.status === 401 ? 502 : r.status) : 502, { erreur: (r.json && r.json.erreur) || "Analyse satellite impossible pour le moment." });
   const out = Object.assign({}, r.json);
   if (op === "ndvi") {
@@ -2463,6 +2474,160 @@ async function handleSatHistory(req, res) {
   const parcel = await findUserParcel(user.id, id); if (!parcel) return sendJson(res, 404, { error: "Parcelle introuvable." });
   const obs = (await listSatObs(parcel.id, null, 60)).map(parseObs);
   sendJson(res, 200, { parcel: { id: parcel.id, name: parcel.name }, observations: obs.map((o) => ({ kind: o.kind, at: o.created_at, summary: o.summary, reliability: o.kind === "ndvi" && o.summary ? SAT.reliability(o.summary) : null })) });
+}
+
+// ================================================================
+// Alertes de fonctionnement : l'administrateur est prévenu (cloche de Quality Guard) quand une partie
+// de l'application a un problème. Au plus une alerte par type et par heure, pour ne pas noyer la cloche.
+// ================================================================
+const OPS_LAST = new Map();
+let OPS_BUSY = false;
+function opsAlert(kind, message, severity) {
+  const now = Date.now();
+  if (OPS_BUSY || now - (OPS_LAST.get(kind) || 0) < 60 * 60 * 1000) return;
+  OPS_LAST.set(kind, now); OPS_BUSY = true;
+  qualityNotify({ type: "echec", severity: severity || "critique", message: "⚠ " + scrubSecrets(message).slice(0, 280), dedup: "ops:" + kind })
+    .catch(() => {}).finally(() => { OPS_BUSY = false; });
+}
+
+// ---------- Réglages persistants (clé → valeur), ex. source satellite préférée ----------
+const SETTINGS = {};
+async function loadSettings() {
+  try {
+    if (USE_DB) { const rows = (await sb("/trv_settings?select=key,value")) || []; rows.forEach((r) => { SETTINGS[r.key] = r.value; }); }
+    else Object.assign(SETTINGS, loadStore().settings || {});
+  } catch (e) { /* table absente : valeurs par défaut (exécutez schema.sql) */ }
+}
+async function saveSetting(key, value) {
+  SETTINGS[key] = value;
+  if (USE_DB) { try { await sb("/trv_settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify([{ key, value, updated_at: new Date().toISOString() }]) }); } catch (e) { console.error("saveSetting (exécutez schema.sql) :", e.message); } return; }
+  const s = loadStore(); s.settings = Object.assign({}, s.settings || {}, { [key]: value }); saveStore(s);
+}
+
+// ================================================================
+// Images satellite : Planet (~3,7 m) ↔ Sentinel-2 (~10 m), bascule automatique dans les deux sens.
+// ================================================================
+const IMG = require("./lib/imagerie");
+const PLANET_KEY = (process.env.PLANET_API_KEY || "").trim();
+const PLANET_API = (process.env.PLANET_API_URL || IMG.PLANET_API).replace(/\/$/, "");      // surchargeable pour les tests
+const PLANET_TILE_URL = process.env.PLANET_TILE_URL || IMG.PLANET_TILE_URL;
+const IMG_SWITCH = IMG.createSwitch({ configured: { planet: !!PLANET_KEY, sentinel2: true }, preferred: (process.env.SAT_SOURCE || "").trim() || undefined });
+loadSettings().then(() => { if (SETTINGS.sat_source) IMG_SWITCH.setPreferred(SETTINGS.sat_source); });
+function imgFailAlert(src, status, reason) {
+  const other = src === "planet" ? "Sentinel-2" : "Planet";
+  opsAlert("sat_" + src, "Images satellite : " + IMG.LABELS[src] + " ne répond pas (" + reason + "). Terravive bascule automatiquement sur " + other + " si elle est disponible.");
+}
+async function planetFetch(url, opts, timeoutMs) {
+  const o = opts || {};
+  try {
+    const r = await fetch(url, { method: o.method || "GET", signal: AbortSignal.timeout(timeoutMs || 20000),
+      headers: Object.assign({ Authorization: "api-key " + PLANET_KEY }, o.json ? { "content-type": "application/json" } : {}),
+      body: o.json ? JSON.stringify(o.json) : undefined });
+    return r;
+  } catch (e) { return { status: 0, ok: false }; }
+}
+async function planetLatest(zone) {
+  if (!PLANET_KEY) return { ok: false, status: 401 };
+  const body = IMG.planetSearchBody(zone);
+  if (!body) return { ok: false, empty: true, status: 400 };
+  const r = await planetFetch(PLANET_API + "/quick-search?_sort=" + encodeURIComponent("acquired desc"), { method: "POST", json: body });
+  if (r.status !== 200) return { ok: false, status: r.status };
+  let j = null; try { j = await r.json(); } catch (e) { return { ok: false, status: 502 }; }
+  const scene = IMG.pickPlanetScene(j);
+  if (!scene) return { ok: false, empty: true, status: 200 };
+  return { ok: true, data: { scene, tile_url: "/api/sat/planet-tile/" + scene.id + "/{z}/{x}/{y}.png", date: String(scene.acquired).slice(0, 10), resolution_m: scene.resolution_m || 3.7, cloud_pct: scene.cloud_pct } };
+}
+async function sentinelLatest(zone) {
+  const d = new Date(), from = new Date(Date.now() - 180 * 86400000);
+  const r = await verteaCall("ndvi", Object.assign({}, zone, { date_debut: from.toISOString().slice(0, 10), date_fin: d.toISOString().slice(0, 10) }), 90000);
+  if (r.status === 200 && r.json && r.json.tile_url && !r.json.erreur) return { ok: true, data: { tile_url: r.json.tile_url, date: r.json.date_derniere_image || null, resolution_m: 10, ndvi: r.json.ndvi_moyen } };
+  if (r.status === 200 || (r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429)) return { ok: false, empty: true, status: r.status };
+  return { ok: false, status: r.status };
+}
+async function handleSatImage(req, res) {
+  const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour voir les images satellite." });
+  if (!rateOk("satimg:" + user.id, 60, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "Limite quotidienne d'images satellite atteinte. Réessayez demain." });
+  let p = {}; try { p = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
+  let zone = null;
+  if (p.parcel_id) { const parcel = await findUserParcel(user.id, String(p.parcel_id)); if (!parcel) return sendJson(res, 404, { error: "Parcelle introuvable." }); zone = parcel.zone; }
+  else zone = cleanZone(p);
+  if (!zone) return sendJson(res, 400, { error: "Dessinez d'abord une parcelle valide sur la carte." });
+  const out = await IMG_SWITCH.run({ planet: () => planetLatest(zone), sentinel2: () => sentinelLatest(zone) }, imgFailAlert);
+  if (!out.ok) return sendJson(res, 503, { error: out.none ? "Aucune source d'images satellite disponible pour le moment. Réessayez plus tard." : "Aucune image satellite récente et exploitable pour cette parcelle.", tried: out.tried });
+  sendJson(res, 200, Object.assign({ source: out.source, label: out.label, switched: out.switched, tried: out.tried }, out.data));
+}
+// Tuiles Planet relayées par le serveur : la clé Planet ne quitte jamais le serveur.
+async function handlePlanetTile(req, res, rest) {
+  const user = await currentUser(req); if (!user) { res.writeHead(401); return res.end(); }
+  const m = /^([A-Za-z0-9_]{6,80})\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/.exec(rest || "");
+  if (!m || !PLANET_KEY) { res.writeHead(404); return res.end(); }
+  if (!rateOk("ptile:" + user.id, 4000, 24 * 60 * 60 * 1000)) { res.writeHead(429); return res.end(); }
+  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]);
+  const r = await planetFetch(url, {}, 15000);
+  if (r.status !== 200) {
+    if (r.status === 401 || r.status === 403 || r.status === 429 || r.status === 0 || r.status >= 500) { IMG_SWITCH.fail("planet", r.status); imgFailAlert("planet", r.status, IMG.failureReason(r.status)); }
+    res.writeHead(r.status === 404 ? 404 : 502); return res.end();
+  }
+  const buf = Buffer.from(await r.arrayBuffer());
+  res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400" }); res.end(buf);
+}
+async function handleQualityImagerie(req, res) {
+  const user = await qualityGuard(req, res, "read"); if (!user) return;
+  if (qualityRole(user) !== "admin") return sendJson(res, 403, { error: "Réservé à l'administrateur." });
+  let p = {}; try { p = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
+  if (p.preferred) { if (!IMG.SOURCES.includes(p.preferred)) return sendJson(res, 400, { error: "Source inconnue." }); IMG_SWITCH.setPreferred(p.preferred); await saveSetting("sat_source", p.preferred); }
+  if (p.reset) IMG_SWITCH.reset();
+  qualityLog("imagerie", user, (p.preferred ? "source " + p.preferred : "") + (p.reset ? " réactivation" : "")).catch(() => {});
+  sendJson(res, 200, { sources: IMG_SWITCH.status() });
+}
+
+// ================================================================
+// Avis des utilisateurs : après quelques jours d'utilisation, Terravive demande en 30 secondes
+// si l'application est facile, utile, et ce que l'utilisateur serait prêt à payer.
+// ================================================================
+const FEEDBACK_DAYS = Math.max(0, Number(process.env.FEEDBACK_DAYS || 7));
+const FEEDBACK_EVERY_DAYS = 30;
+const FB_EASE = ["facile", "moyen", "difficile"];
+const FB_PRICE = ["gratuit", "moins_1000", "1000_3000", "plus_3000"];
+async function listFeedback(userId, limit) {
+  if (USE_DB) { try { return (await sb("/trv_feedback?select=*" + (userId ? "&user_id=eq." + encodeURIComponent(userId) : "") + "&order=created_at.desc&limit=" + (limit || 500))) || []; } catch (e) { return []; } }
+  return (loadStore().feedback || []).filter((f) => !userId || f.user_id === userId).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, limit || 500);
+}
+async function handleFeedbackDue(req, res) {
+  const user = await currentUser(req); if (!user) return sendJson(res, 200, { due: false });
+  const age = (Date.now() - new Date(user.created_at || Date.now()).getTime()) / 86400000;
+  if (age < FEEDBACK_DAYS) return sendJson(res, 200, { due: false });
+  const last = (await listFeedback(user.id, 1))[0];
+  const due = !last || (Date.now() - new Date(last.created_at).getTime()) / 86400000 >= FEEDBACK_EVERY_DAYS;
+  sendJson(res, 200, { due });
+}
+async function handleFeedbackSave(req, res) {
+  const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour donner votre avis." });
+  if (!rateOk("fb:" + user.id, 5, 24 * 60 * 60 * 1000)) return sendJson(res, 429, { error: "Merci, votre avis est déjà enregistré pour aujourd'hui." });
+  let p = {}; try { p = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
+  const ease = FB_EASE.includes(p.ease) ? p.ease : null;
+  const useful = Number.isInteger(p.useful) && p.useful >= 1 && p.useful <= 5 ? p.useful : null;
+  const price = FB_PRICE.includes(p.price) ? p.price : null;
+  const comment = String(p.comment || "").trim().slice(0, 1000) || null;
+  if (!ease && !useful && !price && !comment) return sendJson(res, 400, { error: "Choisissez au moins une réponse." });
+  const rec = { id: newId(), user_id: user.id, ease, useful, price, comment, page: String(p.page || "").slice(0, 40) || null, created_at: new Date().toISOString() };
+  if (USE_DB) { try { await sb("/trv_feedback", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([rec]) }); } catch (e) { console.error("feedback (exécutez schema.sql) :", e.message); return sendJson(res, 500, { error: "Enregistrement impossible pour le moment." }); } }
+  else { const s = loadStore(); s.feedback = s.feedback || []; s.feedback.push(rec); saveStore(s); }
+  if (ease === "difficile" || (useful && useful <= 2)) qualityNotify({ type: "echec", severity: "important", message: "Avis d'utilisateur : " + (ease === "difficile" ? "trouve Terravive difficile" : "juge Terravive peu utile") + (comment ? " — « " + comment.slice(0, 120) + " »" : ""), dedup: "fb:" + rec.id }).catch(() => {});
+  sendJson(res, 200, { ok: true });
+}
+async function handleQualityFeedback(req, res) {
+  const user = await qualityGuard(req, res, "read"); if (!user) return;
+  const list = await listFeedback(null, 500);
+  const count = (k, v) => list.filter((f) => f[k] === v).length;
+  const usefulVals = list.map((f) => f.useful).filter((x) => typeof x === "number");
+  sendJson(res, 200, {
+    total: list.length,
+    ease: Object.fromEntries(FB_EASE.map((v) => [v, count("ease", v)])),
+    price: Object.fromEntries(FB_PRICE.map((v) => [v, count("price", v)])),
+    useful_avg: usefulVals.length ? Math.round(usefulVals.reduce((a, b) => a + b, 0) / usefulVals.length * 10) / 10 : null,
+    recent: list.slice(0, 30).map((f) => ({ at: f.created_at, ease: f.ease, useful: f.useful, price: f.price, comment: f.comment, page: f.page }))
+  });
 }
 
 // ================================================================
@@ -3050,12 +3215,14 @@ async function handleQualityMaintenance(req, res) {
       "Clé IA (ANTHROPIC_API_KEY)": !!API_KEY,
       "Base Supabase (SUPABASE_URL + SUPABASE_KEY)": USE_DB,
       "Moteur satellite (VERTEA_TOKEN)": !!VERTEA_TOKEN,
+      "Images Planet (PLANET_API_KEY)": !!PLANET_KEY,
       "Administrateurs (ADMIN_EMAILS)": ADMIN_EMAILS.length > 0,
       "Code administrateur (ADMIN_CODE)": !!ADMIN_CODE,
       "Cookies sécurisés (HTTPS)": !!COOKIE_SECURE
     },
     models: modelCheck,
     ip_source: { header: ipSource, ok: ipSource === "cf-connecting-ip" || ipSource === "true-client-ip" },
+    imagerie: IMG_SWITCH.status(),
     errors: RECENT_ERRORS.slice(-20).reverse()
   };
   if (live) {
@@ -3065,9 +3232,14 @@ async function handleQualityMaintenance(req, res) {
       probe(VERTEA_URL + "/"),
       probe((process.env.OPEN_METEO_FORECAST_URL || "https://api.open-meteo.com").replace(/\/$/, "") + "/v1/forecast?latitude=5.35&longitude=-4.0&current=temperature_2m")
     ]);
+    if (PLANET_KEY) {
+      const t0 = Date.now();
+      const pl = await planetLatest({ bbox: [-5.30, 6.80, -5.25, 6.85] }); // petite zone test près de Yamoussoukro
+      out.planet_test = pl.ok || pl.empty ? { ok: true, ms: Date.now() - t0, note: pl.ok ? "image du " + pl.data.date + " trouvée" : "accès OK, aucune image récente sur la zone test" } : { ok: false, ms: Date.now() - t0, error: IMG.failureReason(pl.status) };
+    } else out.planet_test = { ok: false, error: "clé PLANET_API_KEY absente" };
     if (ia.status === 401 || ia.status === 403) { ia.ok = false; ia.error = "clé refusée"; }
     out.schema = schema;
-    out.services = { "IA (Anthropic)": ia, "Moteur satellite (Vertea)": vertea, "Météo (Open-Meteo)": meteo };
+    out.services = { "IA (Anthropic)": ia, "Moteur satellite (Vertea, Sentinel-2)": vertea, "Images Planet": out.planet_test, "Météo (Open-Meteo)": meteo };
   }
   qualityLog("maintenance", user, live ? "test complet" : "consultation").catch(() => {});
   sendJson(res, 200, out);
@@ -4086,6 +4258,7 @@ async function denyIfClient(req, res, url, method) {
 function failRequest(res, err) {
   const bad = err instanceof URIError;
   if (!bad) console.error("Requête en erreur :", (err && err.stack) || err);
+  if (!bad) opsAlert("erreur_serveur", "Erreur serveur inattendue : " + String((err && err.message) || err).split("\n")[0].slice(0, 160) + ". Détails dans Quality Guard → Maintenance → Erreurs récentes.");
   try {
     if (!res.headersSent) { res.writeHead(bad ? 400 : 500, { "content-type": "application/json; charset=utf-8" }); res.end(JSON.stringify({ error: bad ? "Adresse ou requête invalide." : "Erreur serveur." })); }
     else if (!res.writableEnded) res.end();
@@ -4179,8 +4352,14 @@ async function routeRequest(req, res) {
   if (req.method === "GET" && url === "/api/today") return handleToday(req, res);
   if (req.method === "GET" && url === "/api/parcels") return handleParcelsList(req, res);
   if (req.method === "POST" && url === "/api/parcels/ndvi") return handleParcelNdvi(req, res);
-  if (req.method === "POST" && url.startsWith("/api/sat/")) return handleSat(req, res, url.slice(9));
   if (req.method === "GET" && url === "/api/parcels/sat") return handleSatHistory(req, res);
+  if (req.method === "POST" && url === "/api/sat/image") return handleSatImage(req, res);
+  if (req.method === "GET" && url.startsWith("/api/sat/planet-tile/")) return handlePlanetTile(req, res, url.slice("/api/sat/planet-tile/".length));
+  if (req.method === "GET" && url === "/api/feedback/due") return handleFeedbackDue(req, res);
+  if (req.method === "POST" && url === "/api/feedback") return handleFeedbackSave(req, res);
+  if (req.method === "GET" && url === "/api/quality/feedback") return handleQualityFeedback(req, res);
+  if (req.method === "POST" && url === "/api/quality/imagerie") return handleQualityImagerie(req, res);
+  if (req.method === "POST" && url.startsWith("/api/sat/")) return handleSat(req, res, url.slice(9));
   if (req.method === "GET" && url === "/api/parcels/climate") return handleParcelClimate(req, res);
   if (req.method === "GET" && url === "/api/parcels/fiche") return handleFicheGet(req, res);
   if (req.method === "GET" && url === "/api/alerts") return handleAlerts(req, res);
