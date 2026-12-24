@@ -5,26 +5,26 @@
 <title>Terravive — Stock</title>
 <style>
 :root{--leaf:#176443;--deep:#123e2a;--sun:#C58A2A;--line:#dce6d9;--bg:#eef4ec;--surface:#fff;--surface2:#f5f8f4;--ink:#15251B;--soft:#53625a;--faint:#8a988e;--good:#2E8B6F;--warn:#C58A2A;--bad:#c0392b;--sidebar:#123e2a;--sidebar-ink:#dfeee3;--sidebar-active:#fff;--sidebar-active-ink:#14261a;--shadow:0 8px 28px rgba(20,50,30,.08)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,Arial,sans-serif}button,a,input,select,textarea{font:inherit}a{color:inherit;text-decoration:none}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Jakarta","Segoe UI",system-ui,Arial,sans-serif}button,a,input,select,textarea{font:inherit}a{color:inherit;text-decoration:none}
 .layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .sidebar{background:var(--sidebar);color:var(--sidebar-ink);padding:24px 16px;display:flex;flex-direction:column;gap:6px}
-.brand{display:flex;gap:10px;align-items:center;padding:0 8px 22px}.brand img{width:38px;height:38px;object-fit:contain}.brand strong{display:block;color:#fff;font:700 23px Georgia,serif}.brand small{font-size:12px;opacity:.8}
-.nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--sidebar-ink);font:600 15px "Segoe UI",system-ui,Arial,sans-serif;cursor:pointer;background:none;border:0;width:100%;text-align:left}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 22px}.brand img{width:38px;height:38px;object-fit:contain}.brand strong{display:block;color:#fff;font:600 23px "Fraunces",Georgia,serif}.brand small{font-size:12px;opacity:.8}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--sidebar-ink);font:600 15px "Jakarta","Segoe UI",system-ui,Arial,sans-serif;cursor:pointer;background:none;border:0;width:100%;text-align:left}
 .nav.active{background:var(--sidebar-active);color:var(--sidebar-active-ink)}.nav:hover{background:rgba(255,255,255,.12)}.nav svg{width:18px;height:18px;flex:0 0 auto}
 .nav:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #8ec6a1;outline-offset:2px}
 .sidebar-foot{margin-top:auto;font-size:12px;opacity:.75;padding:10px 8px}
 .main{padding:28px clamp(16px,3vw,42px);min-width:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
 .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.11em;color:var(--leaf);font-weight:800}
-.title{font:700 clamp(24px,3vw,34px) Georgia,serif;margin:4px 0;color:var(--deep)}.muted{color:var(--soft)}.small{font-size:12px}
+.title{font:600 clamp(24px,3vw,34px) "Fraunces",Georgia,serif;margin:4px 0;color:var(--deep)}.muted{color:var(--soft)}.small{font-size:12px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 15px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:7px}
 .btn.primary{background:var(--leaf);border-color:var(--leaf);color:#fff}.btn.ghost{background:transparent}.btn.danger{background:#fdeceb;border-color:#f0c9c6;color:var(--bad)}
 .btn:hover{filter:brightness(.97)}.btn:disabled{opacity:.55;cursor:default}.btn svg{width:15px;height:15px}.btn.small{padding:7px 11px;font-size:13px;border-radius:10px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:16px 0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow);padding:20px;min-width:0}
-.metric-label{font-size:13px;color:var(--soft)}.metric{font:700 28px Georgia,serif;margin:8px 0 2px;color:var(--deep)}.metric-note{font-size:12px;color:var(--faint)}.metric.bad{color:var(--bad)}.metric.warn{color:#8a5b00}
-.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}.section-head h2{font:700 21px Georgia,serif;color:var(--deep);margin:0}
+.metric-label{font-size:13px;color:var(--soft)}.metric{font:600 28px "Fraunces",Georgia,serif;margin:8px 0 2px;color:var(--deep)}.metric-note{font-size:12px;color:var(--faint)}.metric.bad{color:var(--bad)}.metric.warn{color:#8a5b00}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}.section-head h2{font:600 21px "Fraunces",Georgia,serif;color:var(--deep);margin:0}
 .dash2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}.rank{list-style:none;padding:0;margin:6px 0 0}.rank li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.rank li:last-child{border-bottom:0}.rank b{color:var(--deep)}
 .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--soft)}
 .badge{display:inline-block;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:800}
@@ -50,10 +50,10 @@ input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9p
 .hidden{display:none!important}.view{display:none}.view.active{display:block}
 .modal-bg{position:fixed;inset:0;background:rgba(18,40,27,.45);display:flex;align-items:flex-start;justify-content:center;padding:34px 16px;z-index:50;overflow:auto}
 .modal{background:var(--surface);border-radius:18px;box-shadow:0 20px 60px rgba(20,50,30,.25);width:100%;max-width:560px;padding:22px}
-.modal h3{font:700 20px Georgia,serif;color:var(--deep);margin:0 0 14px}
+.modal h3{font:600 20px "Fraunces",Georgia,serif;color:var(--deep);margin:0 0 14px}
 .sale-line{display:grid;grid-template-columns:1fr 80px 110px 90px 34px;gap:8px;align-items:center;margin-bottom:8px}
 .sale-line .sub{font-weight:700;text-align:right}
-.tot{display:flex;justify-content:space-between;font:700 18px Georgia,serif;color:var(--deep);border-top:2px solid var(--line);padding-top:10px;margin-top:8px}
+.tot{display:flex;justify-content:space-between;font:600 18px "Fraunces",Georgia,serif;color:var(--deep);border-top:2px solid var(--line);padding-top:10px;margin-top:8px}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:210px minmax(0,1fr)}.dash2{grid-template-columns:1fr}}
 @media(max-width:700px){.layout{display:block}.sidebar{flex-direction:row;flex-wrap:wrap;padding:12px}.brand{padding:0;margin-right:auto}.sidebar-foot{display:none}.nav{width:auto;font-size:12px;padding:9px 10px}.main{padding:18px 14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.row2{grid-template-columns:1fr}.sale-line{grid-template-columns:1fr 1fr;gap:6px}}
 </style>
@@ -305,7 +305,7 @@ function renderSale(d){
 }
 function printReceipt(s,items){
  const w=window.open('','_blank');if(!w){alert('Autorisez les pop-up pour imprimer.');return;}
- w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Reçu ${esc(s.reference)}</title><style>body{font:13px "Segoe UI",Arial,sans-serif;margin:28px;color:#15251B}h1{font:700 22px Georgia,serif;color:#123e2a;margin:0}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #dce6d9;font-size:13px}.tot{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid #dce6d9;padding-top:8px;margin-top:6px}.foot{margin-top:22px;font-size:11px;color:#8a988e}</style></head><body><h1>Terravive — Reçu de vente</h1><div>Référence : <b>${esc(s.reference)}</b> · ${date(s.sold_at||s.created_at)}<br>Client : ${esc(s.customer_name||'—')} · Statut : ${esc(s.status)}</div><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>${items.map(i=>`<tr><td>${esc(i.product_name)}</td><td>${qty(i.qty)}</td><td>${money(i.unit_price)}</td><td>${money(i.subtotal)}</td></tr>`).join('')}</tbody></table><div class="tot"><span>Total</span><span>${money(s.total)}</span></div><div class="tot" style="border:0"><span>Payé</span><span>${money(s.paid)}</span></div><div class="tot" style="border:0"><span>Reste</span><span>${money(s.remaining)}</span></div><div class="foot">Montants en FCFA (XOF). Reçu généré le ${new Date().toLocaleString('fr-FR')} par Terravive Stock.</div><script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
+ w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Reçu ${esc(s.reference)}</title><style>body{font:13px "Jakarta","Segoe UI",system-ui,Arial,sans-serif;margin:28px;color:#15251B}h1{font:600 22px "Fraunces",Georgia,serif;color:#123e2a;margin:0}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #dce6d9;font-size:13px}.tot{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid #dce6d9;padding-top:8px;margin-top:6px}.foot{margin-top:22px;font-size:11px;color:#8a988e}</style></head><body><h1>Terravive — Reçu de vente</h1><div>Référence : <b>${esc(s.reference)}</b> · ${date(s.sold_at||s.created_at)}<br>Client : ${esc(s.customer_name||'—')} · Statut : ${esc(s.status)}</div><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>${items.map(i=>`<tr><td>${esc(i.product_name)}</td><td>${qty(i.qty)}</td><td>${money(i.unit_price)}</td><td>${money(i.subtotal)}</td></tr>`).join('')}</tbody></table><div class="tot"><span>Total</span><span>${money(s.total)}</span></div><div class="tot" style="border:0"><span>Payé</span><span>${money(s.paid)}</span></div><div class="tot" style="border:0"><span>Reste</span><span>${money(s.remaining)}</span></div><div class="foot">Montants en FCFA (XOF). Reçu généré le ${new Date().toLocaleString('fr-FR')} par Terravive Stock.</div><script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
  w.document.close();
 }
 

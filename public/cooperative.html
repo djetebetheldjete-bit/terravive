@@ -11,14 +11,14 @@
     --bg:#eef4ec; --surface:#ffffff; --surface2:#f4f9f2;
     --ink:#15251B; --soft:#53625a; --faint:#8a988e;
     --good:#2E8B6F; --warn:#C58A2A; --bad:#c0392b;
-    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:Georgia,'Times New Roman',serif;
+    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:"Fraunces",Georgia,serif;
   }
   :root[data-theme="clair"]{ --leaf:#2f855a; --deep:#276749; --sun:#b7791f; --line:#e6e9ec; --bg:#f3f5f7; --surface:#ffffff; --surface2:#f7f9fb; --ink:#1a2430; --soft:#5a6675; --faint:#95a0ae; --shadow:0 8px 28px rgba(30,40,60,.07); }
   :root[data-theme="sombre"]{ --leaf:#5bbf84; --deep:#8fd6a9; --sun:#e0b25a; --line:#223228; --bg:#0e1712; --surface:#15241b; --surface2:#1a2c21; --ink:#e7f1ea; --soft:#a6b7ad; --faint:#7c8d83; --shadow:0 10px 30px rgba(0,0,0,.35); }
   :root[data-theme="terre"]{ --leaf:#7a6a3a; --deep:#5c4a22; --sun:#c7892f; --line:#e6ddcb; --bg:#f4efe3; --surface:#fffdf8; --surface2:#f7f1e5; --ink:#2a2416; --soft:#6b6150; --faint:#9a8f78; --shadow:0 8px 28px rgba(80,60,20,.1); }
 
   *{ box-sizing:border-box; } html,body{ margin:0; }
-  body{ font-family:"Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.55; }
+  body{ font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.55; }
   a{ color:var(--leaf); text-decoration:none; font-weight:600; }
   .top{ position:sticky; top:0; z-index:10; background:var(--surface); border-bottom:1px solid var(--line); }
   .topin{ max-width:900px; margin:0 auto; padding:12px 18px; display:flex; align-items:center; gap:12px; }
@@ -228,7 +228,7 @@
       const pills=[["Culture",plan.crop],["Région",plan.region],["Surface",plan.area],["Sol",plan.soil],["Saison",plan.season]].filter(function(x){return x[1];});
       const w=window.open("","_blank"); if(!w){ alert("Autorisez les fenêtres pop-up pour imprimer la fiche."); return; }
       const doc='<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiche — '+esc(plan.crop||"Itinéraire")+'</title><style>'
-        +'@page{size:A4;margin:14mm;} body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#15251B;line-height:1.5;} '
+        +'@page{size:A4;margin:14mm;} body{font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif;color:#15251B;line-height:1.5;} '
         +'.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2E7D46;padding-bottom:10px;margin-bottom:12px;} '
         +'.hd .b{font-weight:800;color:#174D2B;font-size:20px;} .hd .s{color:#53625a;font-size:12px;} '
         +'.meta{font-size:12px;color:#333;margin-bottom:10px;} .meta b{color:#174D2B;} '

@@ -11,14 +11,14 @@
     --bg:#eef4ec; --surface:#ffffff; --surface2:#f4f9f2;
     --ink:#15251B; --soft:#53625a; --faint:#8a988e;
     --good:#2E8B6F; --warn:#C58A2A; --bad:#c0392b; --flow:#2b6a9a; --land:#e7efe3; --grid:#d3dfcf;
-    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:Georgia,'Times New Roman',serif;
+    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:"Fraunces",Georgia,serif;
   }
   :root[data-theme="clair"]{ --leaf:#2f855a; --deep:#276749; --sun:#b7791f; --line:#e6e9ec; --bg:#f3f5f7; --surface:#ffffff; --surface2:#f7f9fb; --ink:#1a2430; --soft:#5a6675; --faint:#95a0ae; --land:#eef1f3; --grid:#dfe4e8; --shadow:0 8px 28px rgba(30,40,60,.07); }
   :root[data-theme="sombre"]{ --leaf:#5bbf84; --deep:#8fd6a9; --sun:#e0b25a; --line:#223228; --bg:#0e1712; --surface:#15241b; --surface2:#1a2c21; --ink:#e7f1ea; --soft:#a6b7ad; --faint:#7c8d83; --good:#4fb98f; --warn:#e0b25a; --bad:#e46a5c; --flow:#6fb0dd; --land:#132019; --grid:#223228; --shadow:0 10px 30px rgba(0,0,0,.35); }
   :root[data-theme="terre"]{ --leaf:#7a6a3a; --deep:#5c4a22; --sun:#c7892f; --line:#e6ddcb; --bg:#f4efe3; --surface:#fffdf8; --surface2:#f7f1e5; --ink:#2a2416; --soft:#6b6150; --faint:#9a8f78; --land:#efe8d8; --grid:#e0d6c1; --shadow:0 8px 28px rgba(80,60,20,.1); }
 
   *{ box-sizing:border-box; } html,body{ margin:0; }
-  body{ font-family:"Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  body{ font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
   a{ color:var(--leaf); text-decoration:none; font-weight:600; }
   .top{ position:sticky; top:0; z-index:10; background:var(--surface); border-bottom:1px solid var(--line); }
   .topin{ max-width:1320px; margin:0 auto; padding:12px 18px; display:flex; align-items:center; gap:12px; }
@@ -53,7 +53,7 @@
   .mapwrap{ position:relative; background:var(--land); min-height:420px; }
   svg#map{ width:100%; height:100%; display:block; }
   svg#map.placing{ cursor:crosshair; }
-  .lbl{ font:600 12px "Segoe UI",system-ui,sans-serif; fill:var(--ink); paint-order:stroke; stroke:var(--land); stroke-width:3px; pointer-events:none; }
+  .lbl{ font:600 12px "Jakarta","Segoe UI",system-ui,Arial,sans-serif; fill:var(--ink); paint-order:stroke; stroke:var(--land); stroke-width:3px; pointer-events:none; }
   .lbl.small{ font-size:11px; fill:var(--soft); font-weight:500; }
   .hit{ cursor:pointer; }
   .dim{ opacity:.16; }

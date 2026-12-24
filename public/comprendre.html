@@ -11,14 +11,14 @@
     --bg:#eef4ec; --surface:#ffffff; --surface2:#f4f9f2;
     --ink:#15251B; --soft:#53625a; --faint:#8a988e;
     --good:#2E8B6F; --warn:#C58A2A; --bad:#c0392b;
-    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:Georgia,'Times New Roman',serif;
+    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:"Fraunces",Georgia,serif;
   }
   :root[data-theme="clair"]{ --leaf:#2f855a; --deep:#276749; --sun:#b7791f; --line:#e6e9ec; --bg:#f3f5f7; --surface:#ffffff; --surface2:#f7f9fb; --ink:#1a2430; --soft:#5a6675; --faint:#95a0ae; --shadow:0 8px 28px rgba(30,40,60,.07); }
   :root[data-theme="sombre"]{ --leaf:#5bbf84; --deep:#8fd6a9; --sun:#e0b25a; --line:#223228; --bg:#0e1712; --surface:#15241b; --surface2:#1a2c21; --ink:#e7f1ea; --soft:#a6b7ad; --faint:#7c8d83; --shadow:0 10px 30px rgba(0,0,0,.35); }
   :root[data-theme="terre"]{ --leaf:#7a6a3a; --deep:#5c4a22; --sun:#c7892f; --line:#e6ddcb; --bg:#f4efe3; --surface:#fffdf8; --surface2:#f7f1e5; --ink:#2a2416; --soft:#6b6150; --faint:#9a8f78; --shadow:0 8px 28px rgba(80,60,20,.1); }
 
   *{ box-sizing:border-box; } html,body{ margin:0; }
-  body{ font-family:"Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  body{ font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
   a{ color:var(--leaf); text-decoration:none; font-weight:600; }
   .top{ position:sticky; top:0; z-index:10; background:var(--surface); border-bottom:1px solid var(--line); }
   .topin{ max-width:860px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:14px; }
@@ -34,7 +34,7 @@
   .src{ color:var(--faint); font-size:.82rem; margin-bottom:22px; }
   .card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:16px 0; box-shadow:var(--shadow); }
   h2{ font-family:var(--f-display); color:var(--leaf); font-size:1.3rem; margin:.1em 0 .4em; display:flex; align-items:center; gap:9px; }
-  h2 .n{ display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--leaf); color:#fff; font-family:"Segoe UI",sans-serif; font-size:.85rem; font-weight:800; flex:none; }
+  h2 .n{ display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--leaf); color:#fff; font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif; font-size:.85rem; font-weight:800; flex:none; }
   h3{ font-size:1rem; margin:1em 0 .2em; color:var(--ink); }
   p{ margin:.5em 0; } ul{ margin:.4em 0 .6em; padding-left:20px; } li{ margin:.25em 0; }
   .tv{ background:var(--surface2); border-left:4px solid var(--leaf); border-radius:8px; padding:10px 13px; margin:12px 0; font-size:.92rem; }
