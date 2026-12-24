@@ -2591,6 +2591,56 @@ async function handlePlanetTile(req, res, rest) {
   const buf = Buffer.from(await r.arrayBuffer());
   res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=86400" }); res.end(buf);
 }
+// ---------- Fonds de carte relayés par le serveur ----------
+// Certains navigateurs ou réseaux bloquent les images des fournisseurs de cartes (Esri, OpenStreetMap) :
+// la carte restait toute grise. Le navigateur les demande donc à Terravive, qui les récupère et les garde
+// un moment en mémoire. Seules les adresses de tuiles (zoom/x/y) sont acceptées.
+const BASEMAPS = {
+  esri: (z, x, y) => "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/" + z + "/" + y + "/" + x,
+  osm: (z, x, y) => "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"
+};
+const TILE_CACHE = new Map(); const TILE_CACHE_MAX = 800;
+let BASEMAP_FAIL_LOG = 0;
+async function handleBasemap(req, res, rest) {
+  const m = /^(esri|osm)\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/.exec(rest || "");
+  if (!m || Number(m[2]) > 19) { res.writeHead(404); return res.end(); }
+  const z = Number(m[2]), x = Number(m[3]), y = Number(m[4]), n = 2 ** z;
+  if (x >= n || y >= n) { res.writeHead(404); return res.end(); }
+  if (!rateOk("tile:" + clientIp(req), 1500, 10 * 60 * 1000)) { res.writeHead(429); return res.end(); }
+  const key = m[1] + "/" + z + "/" + x + "/" + y;
+  let hit = TILE_CACHE.get(key);
+  if (!hit) {
+    try {
+      const r = await fetch(BASEMAPS[m[1]](z, x, y), { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Terravive/9 (agriculture durable; https://terravive.onrender.com)", Referer: "https://terravive.onrender.com/" } });
+      if (r.status !== 200) {
+        if (Date.now() - BASEMAP_FAIL_LOG > 60000) { BASEMAP_FAIL_LOG = Date.now(); console.error("Fond de carte " + m[1] + " refusé : HTTP " + r.status); }
+        res.writeHead(r.status === 404 ? 404 : 502); return res.end();
+      }
+      hit = { type: r.headers.get("content-type") || "image/jpeg", buf: Buffer.from(await r.arrayBuffer()) };
+      TILE_CACHE.set(key, hit); if (TILE_CACHE.size > TILE_CACHE_MAX) TILE_CACHE.delete(TILE_CACHE.keys().next().value);
+    } catch (e) {
+      if (Date.now() - BASEMAP_FAIL_LOG > 60000) { BASEMAP_FAIL_LOG = Date.now(); console.error("Fond de carte " + m[1] + " injoignable"); }
+      res.writeHead(502); return res.end();
+    }
+  }
+  res.writeHead(200, { "content-type": hit.type, "cache-control": "public, max-age=604800" }); res.end(hit.buf);
+}
+// Tuiles Sentinel-2 (Google Earth Engine) relayées : seule l'adresse de tuiles d'Earth Engine est acceptée.
+async function handleEeTile(req, res, rest) {
+  const user = await currentUser(req); if (!user) { res.writeHead(401); return res.end(); }
+  const m = /^(\d{1,2})\/(\d{1,7})\/(\d{1,7})\?t=(.+)$/.exec(rest || "");
+  if (!m) { res.writeHead(404); return res.end(); }
+  let tpl = ""; try { tpl = decodeURIComponent(m[4]); } catch (e) { res.writeHead(400); return res.end(); }
+  if (!/^https:\/\/earthengine\.googleapis\.com\/v1(alpha|beta)?\/projects\/[\w.-]+\/maps\/[\w-]+\/tiles\/\{z\}\/\{x\}\/\{y\}$/.test(tpl)) { res.writeHead(404); return res.end(); }
+  if (!rateOk("eetile:" + user.id, 6000, 24 * 60 * 60 * 1000)) { res.writeHead(429); return res.end(); }
+  const url = tpl.replace("{z}", m[1]).replace("{x}", m[2]).replace("{y}", m[3]);
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (r.status !== 200) { if (Date.now() - BASEMAP_FAIL_LOG > 60000) { BASEMAP_FAIL_LOG = Date.now(); console.error("Tuile Sentinel-2 (Earth Engine) refusée : HTTP " + r.status); } res.writeHead(r.status === 404 ? 404 : 502); return res.end(); }
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.writeHead(200, { "content-type": r.headers.get("content-type") || "image/png", "cache-control": "private, max-age=3600" }); res.end(buf);
+  } catch (e) { res.writeHead(502); res.end(); }
+}
 async function handleQualityImagerie(req, res) {
   const user = await qualityGuard(req, res, "read"); if (!user) return;
   if (qualityRole(user) !== "admin") return sendJson(res, 403, { error: "Réservé à l'administrateur." });
@@ -4379,6 +4429,8 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/parcels/ndvi") return handleParcelNdvi(req, res);
   if (req.method === "GET" && url === "/api/parcels/sat") return handleSatHistory(req, res);
   if (req.method === "POST" && url === "/api/sat/image") return handleSatImage(req, res);
+  if (req.method === "GET" && url.startsWith("/api/sat/ee-tile/")) return handleEeTile(req, res, url.slice("/api/sat/ee-tile/".length));
+  if (req.method === "GET" && url.startsWith("/api/basemap/")) return handleBasemap(req, res, url.slice("/api/basemap/".length));
   if (req.method === "GET" && url.startsWith("/api/sat/planet-tile/")) return handlePlanetTile(req, res, url.slice("/api/sat/planet-tile/".length));
   if (req.method === "GET" && url === "/api/feedback/due") return handleFeedbackDue(req, res);
   if (req.method === "POST" && url === "/api/feedback") return handleFeedbackSave(req, res);
