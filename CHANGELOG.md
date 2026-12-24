@@ -1,5 +1,15 @@
 # Journal des versions — Terravive
 
+## v9.3 — 24 décembre 2026 : une touche de jaune doré sur le tableau de bord
+
+Le tableau de bord reprend l'or de la page d'accueil (`#E7B24A`), seulement sur quelques repères :
+- icônes des chiffres clés ;
+- numéros et barre de progression de « Bien démarrer » ;
+- trait sous l'onglet actif ;
+- bordure du conseil du jour.
+
+Le vert reste la couleur principale. Le contraste reste lisible en thème clair comme en thème sombre.
+
 ## v9.2 — 24 décembre 2026 : sécurité renforcée et onglet Maintenance
 
 **Tests d'intrusion** (serveur local, données jetables) : accès sans connexion, accès aux données d'un autre compte, routes d'administration, traversée de dossiers, injection de scripts (XSS) sur 14 pages, force brute du code admin, sessions forgées. Les attaques graves échouent toutes. Trois faiblesses ont été trouvées et corrigées :
