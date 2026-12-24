@@ -27,7 +27,7 @@ async function main() {
     const b = IMG.planetSearchBody(ZONE, { now: Date.parse("2027-01-15T00:00:00Z"), days: 30 });
     assert.deepStrictEqual(b.item_types, ["PSScene"]);
     const types = b.filter.config.map((c) => c.type);
-    assert.deepStrictEqual(types, ["GeometryFilter", "DateRangeFilter", "RangeFilter"]);
+    assert.deepStrictEqual(types, ["GeometryFilter", "DateRangeFilter", "RangeFilter", "PermissionFilter"]);
     assert.strictEqual(b.filter.config[1].config.gte, "2026-12-16T00:00:00.000Z");
     assert.strictEqual(b.filter.config[2].config.lte, 0.2);
   });
@@ -152,6 +152,7 @@ async function main() {
         rs.writeHead(200, { "content-type": "application/json" });
         return rs.end(JSON.stringify({ features: [{ id: "20270110_101010_11_2222", properties: { acquired: "2027-01-10T10:10:10Z", cloud_cover: 0.03, pixel_resolution: 3 } }] }));
       }
+      if (rq.url.startsWith("/tiles/") && !/api_key=cle-planet-de-test/.test(rq.url)) { rs.writeHead(401); return rs.end(); }
       if (rq.url.startsWith("/tiles/")) { rs.writeHead(200, { "content-type": "image/png" }); return rs.end(Buffer.from([137, 80, 78, 71])); }
       rs.writeHead(404); rs.end();
     });

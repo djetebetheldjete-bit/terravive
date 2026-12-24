@@ -2526,6 +2526,24 @@ async function planetFetch(url, opts, timeoutMs) {
     return r;
   } catch (e) { return { status: 0, ok: false }; }
 }
+// Le serveur de tuiles Planet (tiles.planet.com) n'accepte pas l'en-tête « api-key » de l'API Data (réponse 401) :
+// on essaie le paramètre « api_key », puis l'authentification HTTP Basic (clé comme identifiant), et on retient ce qui marche.
+let PLANET_TILE_AUTH = null;
+async function planetTile(url) {
+  const ways = {
+    query: () => fetch(url + (url.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(PLANET_KEY), { signal: AbortSignal.timeout(15000) }),
+    basic: () => fetch(url, { signal: AbortSignal.timeout(15000), headers: { Authorization: "Basic " + Buffer.from(PLANET_KEY + ":").toString("base64") } })
+  };
+  const order = PLANET_TILE_AUTH ? [PLANET_TILE_AUTH] : ["query", "basic"];
+  let last = { status: 0, ok: false };
+  for (const w of order) {
+    try { last = await ways[w](); } catch (e) { last = { status: 0, ok: false }; }
+    if (last.status === 200) { PLANET_TILE_AUTH = w; return last; }
+    if (last.status !== 401 && last.status !== 403) return last;
+  }
+  if (PLANET_TILE_AUTH && (last.status === 401 || last.status === 403)) PLANET_TILE_AUTH = null;
+  return last;
+}
 async function planetLatest(zone) {
   if (!PLANET_KEY) return { ok: false, status: 401 };
   const body = IMG.planetSearchBody(zone);
@@ -2563,10 +2581,10 @@ async function handlePlanetTile(req, res, rest) {
   if (!m || !PLANET_KEY) { res.writeHead(404); return res.end(); }
   if (!rateOk("ptile:" + user.id, 4000, 24 * 60 * 60 * 1000)) { res.writeHead(429); return res.end(); }
   // Le service de tuiles Planet accepte la clé en paramètre « api_key » (en plus de l'en-tête) : la requête part du serveur, la clé n'est jamais vue par le navigateur.
-  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]) + (PLANET_TILE_URL.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(PLANET_KEY);
-  const r = await planetFetch(url, {}, 15000);
+  const url = PLANET_TILE_URL.replace("{id}", m[1]).replace("{z}", m[2]).replace("{x}", m[3]).replace("{y}", m[4]);
+  const r = await planetTile(url);
   if (r.status !== 200) {
-    console.error("Tuile Planet refusée : HTTP " + r.status + " (z" + m[2] + ")");
+    if (Date.now() - (global.__lastTileErr || 0) > 60000) { global.__lastTileErr = Date.now(); console.error("Tuile Planet refusée : HTTP " + r.status + " (z" + m[2] + ") — messages identiques masqués pendant 1 min"); }
     if (r.status === 401 || r.status === 403 || r.status === 429 || r.status === 0 || r.status >= 500) { IMG_SWITCH.fail("planet", r.status); imgFailAlert("planet", r.status, IMG.failureReason(r.status)); }
     res.writeHead(r.status === 404 ? 404 : 502); return res.end();
   }
