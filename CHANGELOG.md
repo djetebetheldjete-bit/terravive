@@ -1,5 +1,14 @@
 # Journal des versions — Terravive
 
+## v9.0 — 21 décembre 2026 : un tableau de bord plus simple
+Retour d'utilisation : « trop de fonctions, trop technique, lourd sur téléphone ».
+- **4 onglets** au lieu d'une longue page : **Aujourd'hui** (tâches, météo, conseil du jour), **Mes parcelles** (carte, sol, climat, mesures), **Carnet** (travaux notés, résidus), **Outils** (plan de culture, conseiller, diagnostic, capteur, coopérative, durabilité). L'onglet est gardé d'une visite à l'autre et dans l'adresse (`/tableau#carnet`). Une fiche ouverte (sol, climat, fiche parcelle) bascule d'elle-même sur « Mes parcelles ». Sur téléphone, la page passe d'environ 6 écrans à 2.
+- **« Bien démarrer »** : 3 étapes cochées d'après les vraies données du compte (dessiner son champ, préparer un plan, noter un premier travail), avec un bouton qui mène au bon endroit ; disparaît une fois tout fait.
+- **Mots simples** : « Mon champ sur la carte » avec 3 étapes numérotées, « Santé des plantes » (au lieu de « Santé (NDVI) »), « Capteur dans le champ (facultatif) », « Réserve d'eau », messages d'attente sans sigles. La tuile « Projets Arduino » devient « Parcelles ». La visite guidée présente les 4 onglets.
+- **Plus léger** : la carte (Leaflet, ~200 Ko) n'est téléchargée qu'à l'ouverture de « Mes parcelles » ; le serveur compresse les pages et scripts (gzip : le tableau de bord passe de 224 Ko à 64 Ko) et répond « 304 » quand le fichier n'a pas changé.
+- Correctif : le bouton « Se déconnecter » disparaissait de la barre latérale une fois le tableau de bord chargé.
+- Service worker v37. Tests : `npm test` (le chargeur de test accepte `zlib`).
+
 ## v8.18 — 22 novembre 2026 : le climat appliqué à la culture (calendrier, arrosage, période de semis)
 - **« Pour votre culture »** dans la fiche Climat : à partir de la culture et de la date de semis (« Sol & racines »), Terravive cale les 4 stades FAO-56 de la culture sur le calendrier et donne, pour chaque stade, la pluie attendue, l'eau à apporter (évapotranspiration × coefficient de la culture − pluie efficace), la **dose et la fréquence d'arrosage** selon le sol et la profondeur des racines (L/m², litres pour la parcelle, nombre d'arrosoirs quand c'est réaliste), les jours de forte chaleur, et les risques (poche sèche de 10 jours, nuits chaudes à la floraison, forte pluie à la récolte) avec quoi faire.
 - **Meilleure période de semis** pour cette culture à cet endroit : un semis est simulé chaque semaine de l'année sur le climat moyen de la parcelle (besoin d'arrosage, chaleur à la floraison, poches sèches, pluies à la récolte) ; Terravive dit aussi si la date de semis choisie est favorable, moyenne ou défavorable.
