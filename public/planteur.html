@@ -455,7 +455,8 @@ async function boot(){
   if(!me){ location.href="/connexion"; return; }
   if(me.profile==="client"){ location.href="/boutique"; return; }
   $("topAv").textContent=initials(me.name);$("pAv").textContent=initials(me.name);
-  $("pName").textContent=me.name||"—";$("pMail").textContent=me.phone||me.email||"";
+  $("pName").textContent=me.name||"—";$("pMail").textContent=me.demo?"Espace d’essai (démo)":(me.phone||me.email||"");
+  if(me.demo){ var db=document.createElement("div"); db.setAttribute("role","note"); db.style.cssText="position:sticky;top:0;z-index:50;background:#B08A4E;color:#fff;text-align:center;font-size:.85rem;font-weight:600;padding:8px 12px;"; db.textContent="Mode démo : espace d’essai avec une parcelle d’exemple, accès valable 2 heures. Explorez librement, puis répondez au sondage."; document.body.insertBefore(db,document.body.firstChild); }
   $("hiName").textContent="Bonjour, "+(String(me.name||"").split(" ")[0]||"");
   $("hDate").textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
   loadParcels();
