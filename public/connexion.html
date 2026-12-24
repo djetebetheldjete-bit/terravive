@@ -210,7 +210,8 @@ try{ if(!sessionStorage.getItem("trv-splash") && !matchMedia("(prefers-reduced-m
       var wait=Math.max(0, 450-(Date.now()-t0));
       setTimeout(function(){
         if(!r.ok) return fail(d.error||"Connexion impossible. Réessayez.");
-        success(d.user && d.user.profile==="client" ? "/boutique" : "/planteur");
+        var inv=false; try{ var iv=JSON.parse(localStorage.getItem("trv-invite")||"null"); inv=!!(iv && iv.code && Date.now()-iv.t<7*864e5); }catch(x){}
+        success(d.user && d.user.profile==="client" ? "/boutique" : (inv ? "/cooperative" : "/planteur"));
       }, reduce?0:wait);
     }catch(x){ fail("Pas de réseau. Réessayez quand la connexion revient."); }
   });
