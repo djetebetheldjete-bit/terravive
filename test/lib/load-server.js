@@ -63,6 +63,7 @@ function loadServer() {
     if (name === "path") return path;
     if (name === "crypto") return require("crypto");
     if (name === "os") return os;
+    if (name === "zlib") return require("zlib");
     // Modules internes du dépôt (./lib/*.js, sans dépendance externe) : chargés depuis le vrai dossier.
     if (/^\.\/lib\/[\w-]+$/.test(name)) return require(path.join(path.dirname(serverPath), name));
     // Le code de production n'importe rien d'autre (zéro dépendance).
