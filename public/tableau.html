@@ -390,6 +390,7 @@ html.simple .adv{display:none!important}
         <button type="button" role="tab" data-t="outils" data-tour="4" data-tour-title="Outils" data-tour-text="Plan de culture, conseiller, diagnostic photo, capteur, coopérative : tout le reste est ici."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Outils</button>
       </nav>
       </div>
+      <div class="card" data-tab="jour" id="payReqList" style="display:none;margin-bottom:14px;"></div>
       <div class="card startg" data-tab="jour" id="startGuide" style="display:none;"></div>
       <div data-tab="jour" class="card today" id="todayCard" style="display:none;">
         <div class="todayhead">
@@ -2029,6 +2030,29 @@ html.simple .adv{display:none!important}
     loadAnimReqs();
     loadAnimList();
     loadCertReqs();
+    loadPayReqs();
+  }
+  // Admin : paiements Wave déclarés, à vérifier dans l'application Wave avant de valider.
+  async function loadPayReqs(){
+    const box=$("payReqList"); if(!box) return;
+    try{
+      const r=await fetch("/api/admin/payments"); const d=await r.json(); if(!r.ok) return;
+      const list=d.payments||[];
+      box.style.display=list.length?"block":"none";
+      if(!list.length){ box.innerHTML=''; return; }
+      box.innerHTML='<h2 class="ct">Paiements Wave à vérifier ('+list.length+')</h2>'
+        +'<div class="muted" style="font-size:.84rem;margin-bottom:6px;">Vérifiez dans votre application Wave que l\'argent est arrivé, puis validez.</div>'
+        + list.map(function(q){
+          return '<div style="border:1px solid var(--leaf);border-radius:10px;padding:9px 11px;margin-bottom:7px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:150px;"><b>'+esc(q.name||q.contact)+'</b> <span class="muted" style="font-size:.82rem;">'+esc(q.contact)+' · '+esc(q.amount_fcfa)+' FCFA · payé avec le '+esc(q.payer_phone)+' · '+esc(new Date(q.created_at).toLocaleString("fr-FR"))+'</span></span>'
+            +'<button class="btn primary" type="button" data-pay="'+esc(q.id)+'|1" style="padding:5px 11px;">Valider</button>'
+            +'<button class="btn" type="button" data-pay="'+esc(q.id)+'|0" style="padding:5px 11px;border-color:#c0392b;color:#c0392b;">Refuser</button></div>';
+        }).join("");
+      box.querySelectorAll("[data-pay]").forEach(function(b){ b.addEventListener("click", async function(){
+        const pr=b.getAttribute("data-pay").split("|"); b.disabled=true;
+        const rr=await fetch("/api/admin/payments/decide",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:pr[0],approve:pr[1]==="1"})});
+        if(rr.ok || rr.status===409){ loadPayReqs(); } else { b.disabled=false; }
+      }); });
+    }catch(e){}
   }
   // Admin : demandes de certification des cultivateurs.
   async function loadCertReqs(){

@@ -134,6 +134,7 @@
         <button class="btn primary" type="button" id="analyzeBtn" disabled>Analyser la photo</button>
         <span class="note" id="sizeNote"></span>
       </div>
+      <p class="note" id="quotaNote"></p>
     </div>
 
     <div class="res" id="res">
@@ -226,9 +227,11 @@
         const data=await r.json().catch(function(){ return {}; });
         if(!r.ok){
           if(r.status===401){ showError("Connectez-vous pour utiliser le diagnostic."); $("loginNote").style.display="block"; }
+          else if(data.quota){ showError(data.error); $("resBody").insertAdjacentHTML("beforeend",'<p><a class="btn primary" style="display:inline-block;color:#fff" href="/abonnement">Continuer avec l\'abonnement</a></p>'); loadQuota(); }
           else showError(data.error || "Le diagnostic a échoué. Réessayez.");
           return;
         }
+        loadQuota();
         lastText=data.diagnosis||"";
         $("resBody").innerHTML='<div class="doc">'+renderMd(lastText)+'</div>';
         $("speakBtn").style.display = (window.trvCanSpeak && window.trvCanSpeak()) ? "inline-block" : "none";
@@ -239,6 +242,15 @@
       }
     }
     $("analyzeBtn").addEventListener("click",analyze);
+    // Diagnostics gratuits restants ce mois-ci
+    async function loadQuota(){
+      try{
+        const r=await fetch("/api/abonnement"); if(!r.ok) return; const d=await r.json();
+        $("quotaNote").innerHTML = d.unlimited ? (d.until ? "Abonnement actif : diagnostics illimités." : "")
+          : "Diagnostics gratuits restants ce mois : <b>"+d.remaining+" sur "+d.free+"</b>. <a href=\"/abonnement\">Passer en illimité</a>";
+      }catch(e){}
+    }
+    loadQuota();
 
     // Lecture à voix haute (français fiable)
     $("speakBtn").addEventListener("click",function(){

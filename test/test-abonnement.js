@@ -1,0 +1,95 @@
+"use strict";
+// Abonnement du planteur : 5 diagnostics gratuits par mois, paiement Wave déclaré puis validé par l'administrateur.
+// L'IA est remplacée par un faux serveur local : aucun appel réel, aucun paiement réel.
+const assert = require("assert");
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { startServer, cookieOf, createRunner } = require("./harness");
+const ROOT = path.join(__dirname, "..");
+const ADMIN = "admin@test.ci", CODE = "code-admin-de-test";
+
+async function main() {
+  const t = createRunner("Terravive — abonnement et paiement Wave");
+  const ai = http.createServer((q, r) => { q.resume(); q.on("end", () => { r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ content: [{ type: "text", text: "Diagnostic de test" }], stop_reason: "end_turn" })); }); });
+  await new Promise((ok) => ai.listen(0, "127.0.0.1", ok));
+  const srv = await startServer(ROOT, { ADMIN_EMAILS: ADMIN, ADMIN_CODE: CODE, ANTHROPIC_API_KEY: "cle-factice", ANTHROPIC_BASE_URL: "http://127.0.0.1:" + ai.address().port });
+  const { req } = srv;
+  const account = async (email, extra) => {
+    await req("POST", "/api/auth/register", { json: { email, password: "secret123", name: "Test" } });
+    return cookieOf(await req("POST", "/api/auth/login", { json: Object.assign({ email, password: "secret123" }, extra || {}) }));
+  };
+  const image = "data:image/jpeg;base64," + "A".repeat(400);
+  const diag = (cookie) => req("POST", "/api/diagnostic", { cookie, json: { image } });
+  const sub = async (cookie) => (await req("GET", "/api/abonnement", { cookie })).json;
+  const declare = (cookie, phone) => req("POST", "/api/abonnement/paiement", { cookie, json: { phone } });
+  const decide = (cookie, id, approve) => req("POST", "/api/admin/payments/decide", { cookie, json: { id, approve } });
+  try {
+    const user = await account("planteur@test.ci"), other = await account("autre@test.ci"), admin = await account(ADMIN, { as: "admin", code: CODE });
+    const pending = async () => (await req("GET", "/api/admin/payments", { cookie: admin })).json.payments;
+
+    await t.test("la page s'affiche et le lien Wave porte le montant", async () => {
+      assert.strictEqual((await req("GET", "/abonnement")).status, 200);
+      const s = await sub(user);
+      assert.deepStrictEqual([s.remaining, s.price, s.unlimited], [5, 1000, false]);
+      assert.ok(/^https:\/\/pay\.wave\.com\/.*[?&]amount=1000$/.test(s.pay_link), s.pay_link);
+    });
+    await t.test("5 diagnostics passent, le 6e est refusé (402)", async () => {
+      for (let i = 0; i < 5; i++) assert.strictEqual((await diag(user)).status, 200);
+      const r = await diag(user);
+      assert.strictEqual(r.status, 402); assert.strictEqual(r.json.quota, true);
+      assert.strictEqual((await sub(user)).remaining, 0);
+      assert.strictEqual((await sub(other)).remaining, 5, "le compteur est propre à chaque compte");
+    });
+    await t.test("les diagnostics d'un mois passé ne comptent plus", async () => {
+      const f = path.join(srv.dataDir, "store.json"), s = JSON.parse(fs.readFileSync(f, "utf8")), uid = s.questions[0].user_id;
+      s.questions.push(...Array.from({ length: 9 }, (_, i) => ({ id: "vieux" + i, user_id: Object.values(s.users).find((u) => u.email === "autre@test.ci").id, question: "[photo] x", created_at: "2020-01-15T00:00:00.000Z" })));
+      fs.writeFileSync(f, JSON.stringify(s)); assert.ok(uid);
+      assert.strictEqual((await sub(other)).remaining, 5);
+    });
+    await t.test("déclarer un paiement ne débloque rien avant la validation", async () => {
+      assert.strictEqual((await declare(user, "12")).status, 400, "numéro trop court");
+      assert.strictEqual((await declare("", "0700000000")).status, 401);
+      assert.strictEqual((await declare(user, "07 00 00 00 00")).status, 200);
+      assert.strictEqual((await declare(user, "0700000000")).json.already, true, "une seule déclaration en attente");
+      assert.strictEqual((await sub(user)).pending, true);
+      assert.strictEqual((await diag(user)).status, 402);
+      assert.strictEqual((await pending()).length, 1);
+    });
+    await t.test("un planteur ne peut ni voir ni valider les paiements", async () => {
+      const id = (await pending())[0].id;
+      assert.strictEqual((await req("GET", "/api/admin/payments", { cookie: user })).status, 403);
+      assert.strictEqual((await decide(user, id, true)).status, 403);
+      assert.strictEqual((await decide(admin, id, undefined)).status, 400, "une décision floue ne valide rien");
+    });
+    await t.test("l'administrateur valide : diagnostics illimités pendant 30 jours", async () => {
+      const id = (await pending())[0].id;
+      assert.strictEqual((await decide(admin, id, true)).status, 200);
+      assert.strictEqual((await decide(admin, id, true)).status, 409, "un double clic ne prolonge pas deux fois");
+      const s = await sub(user), days = (new Date(s.until) - Date.now()) / 86400000;
+      assert.ok(s.unlimited && days > 29.9 && days <= 30, "durée : " + days);
+      assert.strictEqual((await diag(user)).status, 200);
+    });
+    await t.test("un deuxième paiement prolonge l'abonnement", async () => {
+      await declare(user, "0700000000"); await decide(admin, (await pending())[0].id, true);
+      const days = (new Date((await sub(user)).until) - Date.now()) / 86400000;
+      assert.ok(days > 59.9 && days <= 60, "durée : " + days);
+    });
+    await t.test("un paiement refusé ne débloque rien", async () => {
+      await declare(other, "0500000000"); await decide(admin, (await pending())[0].id, false);
+      const s = await sub(other); assert.deepStrictEqual([s.unlimited, s.pending], [false, false]);
+    });
+    await t.test("un abonnement terminé revient à la version gratuite", async () => {
+      const f = path.join(srv.dataDir, "store.json"), s = JSON.parse(fs.readFileSync(f, "utf8"));
+      s.payments.forEach((x) => { if (x.expires_at) x.expires_at = "2020-01-01T00:00:00.000Z"; }); fs.writeFileSync(f, JSON.stringify(s));
+      assert.strictEqual((await sub(user)).unlimited, false); assert.strictEqual((await diag(user)).status, 402);
+    });
+    await t.test("l'administrateur n'a pas de limite, la démo ne peut pas payer", async () => {
+      assert.strictEqual((await sub(admin)).unlimited, true);
+      const demo = cookieOf(await req("POST", "/api/auth/demo", { json: {} }));
+      assert.strictEqual((await sub(demo)).pay_link, null); assert.strictEqual((await declare(demo, "0700000000")).status, 400);
+    });
+  } finally { await srv.stop(); ai.close(); }
+  process.exit(t.summary() ? 1 : 0);
+}
+main().catch((e) => { console.error(e); process.exit(2); });

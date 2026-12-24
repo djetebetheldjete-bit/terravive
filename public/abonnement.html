@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Terravive — Abonnement</title>
+<meta name="description" content="Diagnostics photo illimités pour 1 000 FCFA par mois, avec paiement par Wave.">
+<style>
+  :root{
+    --leaf:#2E7D46; --deep:#174D2B; --sun:#C58A2A; --line:#dce6da;
+    --bg:#eef4ec; --surface:#ffffff; --surface2:#f4f9f2;
+    --ink:#15251B; --soft:#53625a; --faint:#8a988e;
+    --good:#2E8B6F; --warn:#C58A2A; --bad:#c0392b;
+    --shadow:0 8px 28px rgba(20,50,30,.08); --f-display:"Fraunces",Georgia,serif;
+  }
+  :root[data-theme="clair"]{ --leaf:#2f855a; --deep:#276749; --sun:#b7791f; --line:#e6e9ec; --bg:#f3f5f7; --surface:#ffffff; --surface2:#f7f9fb; --ink:#1a2430; --soft:#5a6675; --faint:#95a0ae; --shadow:0 8px 28px rgba(30,40,60,.07); }
+  :root[data-theme="sombre"]{ --leaf:#5bbf84; --deep:#8fd6a9; --sun:#e0b25a; --line:#223228; --bg:#0e1712; --surface:#15241b; --surface2:#1a2c21; --ink:#e7f1ea; --soft:#a6b7ad; --faint:#7c8d83; --shadow:0 10px 30px rgba(0,0,0,.35); }
+  :root[data-theme="terre"]{ --leaf:#7a6a3a; --deep:#5c4a22; --sun:#c7892f; --line:#e6ddcb; --bg:#f4efe3; --surface:#fffdf8; --surface2:#f7f1e5; --ink:#2a2416; --soft:#6b6150; --faint:#9a8f78; --shadow:0 8px 28px rgba(80,60,20,.1); }
+
+  *{ box-sizing:border-box; } html,body{ margin:0; }
+  body{ font-family:"Jakarta","Segoe UI",system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.55; }
+  a{ color:var(--leaf); text-decoration:none; font-weight:600; }
+  .top{ position:sticky; top:0; z-index:10; background:var(--surface); border-bottom:1px solid var(--line); }
+  .topin{ max-width:820px; margin:0 auto; padding:12px 18px; display:flex; align-items:center; gap:12px; }
+  .brand{ display:flex; align-items:center; gap:9px; font-family:var(--f-display); font-weight:700; font-size:18px; color:var(--deep); }
+  .brand .em{ width:30px; height:30px; } .spacer{ flex:1; }
+  select.sel{ padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); font:inherit; }
+  .btn{ padding:9px 15px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; font-weight:600; cursor:pointer; }
+  .btn.primary{ background:var(--leaf); color:#fff; border-color:var(--leaf); }
+  .btn:disabled{ opacity:.55; cursor:default; }
+  main{ max-width:820px; margin:0 auto; padding:20px 18px 34px; }
+  h1{ font-family:var(--f-display); font-size:1.7rem; color:var(--deep); margin:.1em 0 .1em; }
+  .lead{ color:var(--soft); margin:0 0 16px; }
+
+  .panel{ background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px; margin-bottom:16px; }
+  .panel h2{ font-size:1.02rem; margin:0 0 10px; color:var(--deep); }
+
+  /* Zone photo */
+  .drop{ border:2px dashed var(--line); border-radius:14px; background:var(--surface2); padding:26px 16px; text-align:center; cursor:pointer; transition:border-color .15s; }
+  .drop:hover{ border-color:var(--leaf); }
+  .drop .big{ font-size:2.2rem; line-height:1; }
+  .drop .t{ font-weight:700; color:var(--deep); margin:8px 0 3px; }
+  .drop .s{ color:var(--faint); font-size:.86rem; }
+  .preview{ display:none; text-align:center; }
+  .preview img{ max-width:100%; max-height:46vh; border-radius:12px; border:1px solid var(--line); }
+  .pvactions{ display:flex; gap:9px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+
+  .field{ margin-top:12px; }
+  .field label{ display:block; font-size:.86rem; font-weight:600; color:var(--soft); margin-bottom:5px; }
+  .field input, .field textarea{ width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; }
+  .field textarea{ min-height:70px; resize:vertical; }
+  .go{ margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+  .res{ display:none; }
+  .doc{ background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:4px 18px 16px; }
+  .doc h3{ font-family:var(--f-display); color:var(--deep); font-size:1.12rem; margin:16px 0 4px; padding-top:12px; border-top:1px solid var(--line); }
+  .doc h3:first-of-type{ border-top:0; padding-top:4px; }
+  .doc p{ margin:.4em 0; } .doc ul{ margin:.4em 0 .4em 18px; } .doc li{ margin:.2em 0; } .doc b{ color:var(--deep); }
+  .resbar{ display:flex; gap:9px; align-items:center; flex-wrap:wrap; margin:0 0 10px; }
+  .err{ background:color-mix(in srgb,var(--bad) 12%,var(--surface)); border:1px solid var(--bad); color:var(--bad); padding:11px 13px; border-radius:11px; }
+  .typing{ color:var(--faint); font-size:.92rem; padding:10px 2px; }
+  .note{ color:var(--faint); font-size:.8rem; margin-top:12px; }
+  .warn{ background:color-mix(in srgb,var(--sun) 14%,var(--surface)); border:1px solid var(--sun); color:var(--ink); padding:11px 13px; border-radius:11px; font-size:.88rem; }
+  .hidden{ display:none !important; }
+  .price{ font-family:var(--f-display); font-size:2rem; color:var(--deep); margin:0; }
+  .steps{ padding-left:20px; } .steps li{ margin:8px 0; }
+  .wave{ display:inline-block; background:#1DC3F0; color:#062a33; font-weight:700; padding:13px 20px; border-radius:11px; }
+  .ok{ background:color-mix(in srgb,var(--good) 14%,var(--surface)); border:1px solid var(--good); padding:11px 13px; border-radius:11px; }
+</style>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2E7D46">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/pwa.js" defer></script>
+<script src="/voice.js"></script>
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<link rel="stylesheet" href="/mobile.css">
+<link rel="stylesheet" href="/anims.css">
+<script src="/mobile.js" defer></script>
+<script src="/anims.js" defer></script>
+  <link rel="stylesheet" href="/anim.css">
+  <script src="/anim.js" defer></script>
+  <link rel="stylesheet" href="/help.css">
+  <link rel="stylesheet" href="/elegant.css">
+  <script src="/help.js" defer></script>
+</head>
+<body>
+  <div class="top"><div class="topin">
+    <span class="brand"><span class="em"><img src="/logo.png" alt="Terravive" style="display:block;width:100%;height:100%;object-fit:contain"></span>Terravive</span>
+    <span class="spacer"></span>
+    <a href="/diagnostic" class="btn">Diagnostic</a>
+    <a href="/tableau" class="btn">← Tableau de bord</a>
+    <select class="sel" id="themeSel" title="Thème">
+      <option value="nature">Nature</option><option value="clair">Clair</option><option value="sombre">Sombre</option><option value="terre">Terre</option><option value="matcha">Matcha</option>
+    </select>
+  </div></div>
+
+  <main>
+    <h1>Abonnement</h1>
+    <p class="lead">L'essentiel de Terravive est gratuit. L'abonnement est pour celui qui veut des diagnostics photo sans limite chaque mois.</p>
+    <div id="state" class="note" role="status">Chargement…</div>
+
+    <div class="panel hidden" id="payPanel" style="margin-top:14px;">
+      <p class="price"><span id="price"></span> FCFA / mois</p>
+      <p id="offer"></p>
+      <ol class="steps">
+        <li>Touchez « Payer avec Wave » et payez.</li>
+        <li>Revenez ici et écrivez le numéro Wave qui a payé.</li>
+        <li>Touchez « J'ai payé ». Nous vérifions, puis nous activons l'abonnement.</li>
+      </ol>
+      <p><a class="wave" id="waveLink" target="_blank" rel="noopener">Payer avec Wave</a></p>
+      <div class="field">
+        <label for="phone">Numéro Wave qui a payé</label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="ex. 07 00 00 00 00">
+      </div>
+      <div class="go"><button class="btn primary" type="button" id="paidBtn">J'ai payé</button></div>
+      <div id="msg" role="alert" style="margin-top:12px;"></div>
+      <p class="note">L'abonnement ne se renouvelle pas tout seul : vous payez seulement quand vous le voulez.</p>
+    </div>
+  </main>
+  <script>
+    const $=(id)=>document.getElementById(id);
+    // Thème partagé
+    (function(){ var sel=$("themeSel"); var t="nature"; try{ t=localStorage.getItem("trv-theme")||"nature"; }catch(e){} document.documentElement.setAttribute("data-theme",t); if(sel){ sel.value=t; sel.addEventListener("change",function(){ document.documentElement.setAttribute("data-theme",sel.value); try{ localStorage.setItem("trv-theme",sel.value); }catch(e){} }); } })();
+
+    function box(id,cls,text){ $(id).className=cls; $(id).textContent=text; }
+    async function load(){
+      try{
+        const r=await fetch("/api/abonnement"); const d=await r.json();
+        if(r.status===401){ $("state").className="warn"; $("state").innerHTML='<a href="/connexion">Connectez-vous</a> pour vous abonner.'; return; }
+        if(!r.ok){ box("state","err",d.error); return; }
+        if(d.demo){ box("state","warn","Compte de démonstration : créez votre compte pour vous abonner. L'abonnement coûte "+d.price.toLocaleString("fr-FR")+" FCFA par mois, payé avec Wave."); return; }
+        if(d.pending){ $("payPanel").classList.add("hidden"); box("state","ok","Votre paiement est déclaré. Nous le vérifions, puis nous activons votre abonnement."); return; }
+        if(d.unlimited && !d.until){ box("state","ok","Votre compte a déjà les diagnostics illimités."); return; }
+        if(d.until) box("state","ok","Abonnement actif jusqu'au "+new Date(d.until).toLocaleDateString("fr-FR")+". Si vous payez maintenant, il est prolongé de "+d.days+" jours.");
+        else box("state","warn","Diagnostics gratuits restants ce mois : "+d.remaining+" sur "+d.free+".");
+        $("price").textContent=d.price.toLocaleString("fr-FR");
+        $("offer").textContent="Diagnostics photo illimités pendant "+d.days+" jours.";
+        $("waveLink").href=d.pay_link; $("payPanel").classList.remove("hidden");
+      }catch(e){ box("state","err","Pas de connexion. Réessayez quand le réseau revient."); }
+    }
+    $("paidBtn").addEventListener("click",async function(){
+      this.disabled=true;
+      try{
+        const r=await fetch("/api/abonnement/paiement",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phone:$("phone").value})});
+        const d=await r.json();
+        if(!r.ok) box("msg","err",d.error||"Déclaration impossible."); else await load();
+      }catch(e){ box("msg","err","Pas de connexion. Réessayez quand le réseau revient."); }
+      this.disabled=false;
+    });
+    load();
+  </script>
+</body>
+</html>
