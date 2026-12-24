@@ -138,6 +138,17 @@ async function main() {
       assert.ok(Array.isArray(r.json.imagerie) && r.json.imagerie.length === 2);
       assert.strictEqual(r.json.config["Images Planet (PLANET_API_KEY)"], false);
     });
+    t.section("Fonds de carte relayés");
+    await t.test("seules les adresses de tuiles valides sont acceptées", async () => {
+      assert.strictEqual((await req("GET", "/api/basemap/google/1/0/0")).status, 404);
+      assert.strictEqual((await req("GET", "/api/basemap/esri/2/9/0")).status, 404, "x hors de la grille");
+      assert.strictEqual((await req("GET", "/api/basemap/esri/25/0/0")).status, 404, "zoom trop grand");
+      assert.strictEqual((await req("GET", "/api/basemap/esri/..%2f..%2fetc/0/0")).status, 404);
+    });
+    await t.test("une tuile valide est servie (ou 502 si le fournisseur est injoignable), jamais une erreur 500", async () => {
+      const r = await req("GET", "/api/basemap/osm/3/4/3");
+      assert.ok(r.status === 200 || r.status === 502, "statut " + r.status);
+    });
     await t.test("le serveur tourne toujours", async () => { assert.ok(srv.alive()); });
   } finally { await srv.stop(); }
 

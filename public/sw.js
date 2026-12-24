@@ -7,7 +7,7 @@
  *  - Les requêtes POST (générer un plan, chat, enregistrer…) ne sont jamais mises en cache :
  *    hors-ligne elles échouent proprement (l'app affiche déjà un message).
  */
-const VERSION = "terravive-v43";
+const VERSION = "terravive-v44";
 const SHELL = [
   "/accueil", "/app", "/connexion", "/tableau", "/planteur", "/arduino", "/comprendre", "/conseiller", "/cooperative", "/diagnostic", "/distribution",
   "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/logo.png", "/favicon-32.png", "/pwa.js", "/mobile.css", "/mobile.js", "/anims.css", "/anims.js", "/icons.js", "/residus.js", "/voice.js", "/retour.js", "/avis.js"
@@ -58,9 +58,16 @@ self.addEventListener("fetch", (e) => {
   let url;
   try { url = new URL(req.url); } catch (err) { return; }
 
+  // Images et données d'autres sites (fonds de carte Esri/OpenStreetMap, couches Earth Engine…) : jamais interceptées.
+  // Depuis un service worker, fetch() obéit à la règle « connect-src » de la politique de sécurité (CSP), qui
+  // n'autorise pas ces sites : interceptées, toutes les tuiles échouaient et la carte restait grise.
+  // Seul le CDN de Leaflet (autorisé par la CSP) reste mis en cache pour le mode hors-ligne.
+  if (url.origin !== self.location.origin && url.hostname !== "cdnjs.cloudflare.com") return;
+
   // Vidéos : jamais interceptées ni mises en cache (lecture par morceaux « Range », exigée par Safari/iPhone).
   if (url.origin === self.location.origin && (url.pathname.startsWith("/media/") || /\.(mp4|webm|vtt)$/.test(url.pathname))) return;
   if (req.mode === "navigate") { e.respondWith(networkFirst(req, 6000)); return; }
+  if (url.origin === self.location.origin && (url.pathname.startsWith("/api/basemap/") || url.pathname.startsWith("/api/sat/planet-tile/"))) return; // tuiles : cache du navigateur
   if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) { e.respondWith(networkFirst(req, 10000)); return; }
   // Code de l'appli (JS/CSS de même origine) : réseau d'abord, pour que chaque mise à jour arrive
   // sans attendre un changement de version ; hors-ligne, on retombe sur le cache.

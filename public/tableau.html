@@ -1509,8 +1509,8 @@ html.simple .adv{display:none!important}
     const sv=savedParcelle();
     const center = (d.weather && d.weather.lat!=null) ? [d.weather.lat, d.weather.lon] : [6.82,-5.28];
     MAP = L.map('map', { zoomControl:true }).setView(center, 13);
-    const baseSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom:19, maxNativeZoom:17, attribution:'Imagerie © Esri, Maxar, Earthstar Geographics' }).addTo(MAP);
-    const basePlan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' });
+    const baseSat = L.tileLayer('/api/basemap/esri/{z}/{x}/{y}', { maxZoom:19, maxNativeZoom:17, attribution:'Imagerie © Esri, Maxar, Earthstar Geographics' }).addTo(MAP);
+    const basePlan = L.tileLayer('/api/basemap/osm/{z}/{x}/{y}', { maxZoom:19, attribution:'© OpenStreetMap' });
     // Si la photo satellite reste grise (zone sans image à ce zoom), l'utilisateur peut passer au plan.
     L.control.layers({ "Satellite": baseSat, "Plan (routes, villages)": basePlan }, null, { position:"topright" }).addTo(MAP);
     drawGroup = new L.FeatureGroup(); MAP.addLayer(drawGroup);
