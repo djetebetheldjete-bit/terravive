@@ -1,5 +1,14 @@
 # Journal des versions — Terravive
 
+## v9.6 — Commander dans la boutique
+
+- **Le client commande** un produit depuis la boutique (quantité, téléphone, message) et suit la réponse dans « Mes commandes ». Il peut annuler tant que le vendeur n'a pas répondu.
+- **Le vendeur répond** dans Stock → « Commandes » : accepter (avec le lieu et l'heure du retrait), refuser, annuler, ou « Remise et payée ». L'acceptation crée la vente et sort le produit du stock ; une annulation le remet.
+- **Paiement sur place**, au retrait. La commission de 2 % est calculée et affichée, elle n'est pas prélevée.
+- Chaque coopérative ne voit que ses commandes. Sans formule active, ses produits restent visibles mais ne se commandent pas.
+- **Devenir animateur** : un cultivateur certifié peut le demander même s'il est déjà membre d'une coopérative. L'administrateur décide.
+- Nouvelle table `trv_shop_orders` (exécuter `schema.sql` **avant** la mise en ligne).
+
 ## v9.5 — Tarifs et abonnements, payés avec Wave
 
 - **Tarifs sur la page d'accueil**, avec les avantages en dépliant : planteur gratuit, Premium 1 000 FCFA, petite coopérative 25 000 FCFA, grande coopérative 50 000 FCFA par mois.

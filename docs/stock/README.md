@@ -76,7 +76,7 @@ Aucun secret n'est présent dans le frontend ni dans les livrables. Le navigateu
 
 ## 8. Limites actuelles
 
-- **Vitrine publique & commandes** : base prête, mais les commandes en ligne sont **volontairement désactivées** (`POST /api/stock/public/orders` → 503) jusqu'à une décision commerciale et la configuration de moyens de paiement réels.
+- **Vitrine publique & commandes** : base prête, mais les commandes en ligne sont **volontairement fermées aux visiteurs sans compte** (`POST /api/stock/public/orders` → 503 ; les clients connectés commandent depuis la boutique, voir `trv_shop_orders`). Le paiement se fait au retrait.
 - **Atomicité** : la validation de vente est atomique (RPC). La création d'une récolte/perte insère l'enregistrement puis son mouvement (deux écritures) ; en cas d'échec réseau entre les deux, une incohérence mineure est possible et journalisée — acceptable à l'échelle d'une coopérative.
 - **Multi-unités** : les sommes de quantités de produits d'unités différentes ne sont pas agrégées (ce serait trompeur) ; les agrégats monétaires le sont.
 

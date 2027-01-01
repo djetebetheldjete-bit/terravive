@@ -73,8 +73,28 @@ header{background:var(--deep);color:#fff}
 .notice.err{border-color:#f0c9c6;background:#fdeceb;color:#9c2a21}
 .empty{padding:40px;text-align:center;color:var(--soft)}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--leaf);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
+.order{margin-top:10px;border:0;border-radius:10px;background:var(--leaf);color:#fff;padding:11px 12px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+:root[data-theme="sombre"] .order{color:#0e1712}
+.order.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.order:disabled{opacity:.6;cursor:default}
+h2{font:700 21px "Fraunces",Georgia,serif;color:var(--deep);margin:22px 0 4px}
+.orders{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.orders li{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
+.orders .what{flex:1 1 240px;min-width:0}.orders .what small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.orders .order{margin:0;padding:8px 12px}
+.st{border-radius:999px;padding:4px 11px;font-size:12px;font-weight:800;background:#fff3da;color:#7d540c}
+.st.acceptee,.st.remise{background:#e6f4e9;color:#1e6a53}.st.refusee,.st.annulee{background:#fdeceb;color:#9c2a21}
+dialog{border:0;border-radius:18px;padding:22px;width:min(420px,calc(100vw - 28px));background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,25,16,.55)}
+dialog h3{font:700 21px "Fraunces",Georgia,serif;color:var(--deep);margin:0 0 2px}dialog p{margin:0;color:var(--soft);font-size:14px}
+dialog label{display:block;font-weight:700;font-size:14px;margin:14px 0 5px}
+dialog input,dialog textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:16px;background:var(--surface2);color:var(--ink)}
+dialog .tot{display:flex;justify-content:space-between;font-weight:800;font-size:18px;margin:16px 0 4px}
+dialog .act{display:flex;gap:10px;margin-top:8px}dialog .act .order{flex:1}
+dialog .err{color:var(--bad);font-weight:700;font-size:14px;margin-top:8px}
+:root[data-theme="sombre"] dialog .err{color:#f1a9a2}
 .foot{color:var(--faint);font-size:12px;text-align:center;padding:20px 0 30px}
-@media(max-width:600px){.card .ph,.card img{height:120px}}
+@media(max-width:600px){.card .ph,.card img{height:120px}#hello{display:none}header .btn{white-space:nowrap}}
 </style>
 <link rel="stylesheet" href="/mobile.css">
 <link rel="stylesheet" href="/anims.css">
@@ -94,17 +114,29 @@ header{background:var(--deep);color:#fff}
   <button class="btn" type="button" onclick="this.disabled=true;this.textContent='Déconnexion…';fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).finally(function(){location.href='/';});"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5"/><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>Se déconnecter</button>
 </div></header>
 <main class="wrap">
-  <div class="hero"><h1>Nos produits</h1><p>Les produits frais de la coopérative, avec leurs quantités disponibles et leurs prix.</p></div>
+  <div class="hero"><h1>Nos produits</h1><p>Les produits frais de la coopérative, avec leurs quantités disponibles et leurs prix. Commandez ici, puis payez quand vous venez chercher.</p></div>
+  <section id="mine" hidden><h2>Mes commandes</h2><ul class="orders" id="orders"></ul></section>
   <div id="notice" class="notice" role="status">Chargement…</div>
   <div class="grid" id="grid"></div>
   <div class="foot">Montants en FCFA. Les disponibilités se mettent à jour selon les récoltes et les ventes de la coopérative.</div>
 </main>
+<dialog id="dlg" aria-labelledby="dTitle"><form id="dForm" novalidate>
+  <h3 id="dTitle"></h3><p id="dInfo"></p>
+  <label for="dQty" id="dQtyL"></label><input id="dQty" type="number" inputmode="decimal" min="0" required>
+  <label for="dPhone">Votre téléphone</label><input id="dPhone" type="tel" autocomplete="tel" placeholder="07 00 00 00 00" required>
+  <label for="dNote">Message (facultatif)</label><textarea id="dNote" rows="2" maxlength="300"></textarea>
+  <div class="tot"><span>Total</span><span id="dTot"></span></div>
+  <p>Vous payez quand vous venez chercher. Le vendeur confirme d'abord.</p>
+  <div class="err" id="dErr" role="alert"></div>
+  <div class="act"><button class="order ghost" type="button" id="dNo">Fermer</button><button class="order" type="submit" id="dOk">Envoyer la commande</button></div>
+</form></dialog>
 <script>
 const $=id=>document.getElementById(id);
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const fXOF=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'XOF',maximumFractionDigits:0});
 const fNum=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3});
 const UNIT={kg:'kg',g:'g',t:'t',l:'L',unite:'unité',caisse:'caisse',sac:'sac'};
+let PRODUCTS=[],CUR=null;
 async function load(){
  try{
   const r=await fetch('/api/shop/products',{credentials:'same-origin'});
@@ -113,7 +145,7 @@ async function load(){
   if(!r.ok){ $('notice').className='notice err'; $('notice').textContent=d.error||'Boutique indisponible.'; return; }
   if(d.user&&d.user.name) $('hello').textContent='Bonjour '+d.user.name;
   if(!d.products.length){ $('notice').style.display='none'; $('grid').innerHTML='<div class="empty">Aucun produit disponible pour le moment. Revenez bientôt !</div>'; return; }
-  const demo=!!d.demo;
+  const demo=!!d.demo; PRODUCTS=d.products; if(d.user&&d.user.phone&&!$('dPhone').value) $('dPhone').value=d.user.phone;
   if(demo){
     $('notice').className='notice';
     $('notice').innerHTML='<strong>Aperçu de démonstration.</strong> Voici à quoi ressemblera la boutique. Ces articles sont des <strong>exemples</strong> (prix et quantités illustratifs) — ils seront remplacés automatiquement par les vrais produits dès que la coopérative les aura enregistrés.';
@@ -129,10 +161,37 @@ async function load(){
       <div class="price">${p.price>0?fXOF.format(p.price)+' <span style="font-weight:400;color:var(--soft);font-size:13px">/ '+esc(UNIT[p.unit]||p.unit)+'</span>':'<span style="color:var(--soft);font-weight:400;font-size:14px">Prix à demander</span>'}</div>
       <div class="avail">Disponible : ${fNum.format(p.available)} ${esc(UNIT[p.unit]||p.unit)}</div>
       ${p.producer?`<div class="prod">Producteur : ${esc(p.producer)}</div>`:''}
-      <span class="pill${demo?' demo':''}">${demo?'Démonstration':'En vente'}</span>
+      ${p.seller?`<div class="prod">Vendu par ${esc(p.seller)}${p.region?' · '+esc(p.region):''}</div>`:''}
+      ${demo?'<span class="pill demo">Démonstration</span>':p.can_order?`<button class="order" type="button" data-order="${esc(p.id)}">Commander</button>`:'<span class="pill demo">Pas de commande en ce moment</span>'}
     </div></article>`).join('');
  }catch(e){ $('notice').className='notice err'; $('notice').textContent='Serveur injoignable.'; }
 }
-load();
+const ST={nouvelle:'En attente de réponse',acceptee:'Acceptée, à retirer',remise:'Retirée et payée',refusee:'Refusée',annulee:'Annulée'};
+async function loadOrders(){
+ try{
+  const r=await fetch('/api/shop/orders',{credentials:'same-origin'}); if(!r.ok) return; const d=await r.json();
+  $('mine').hidden=!d.orders.length;
+  $('orders').innerHTML=d.orders.map(o=>`<li><div class="what"><b>${esc(o.product_name)}, ${fNum.format(o.qty)} ${esc(UNIT[o.unit]||o.unit)}</b> · ${fXOF.format(o.total)}
+    <small>${esc(o.reference)} · ${esc(o.seller||'')} · ${new Date(o.created_at).toLocaleDateString('fr-FR')}</small>
+    ${o.status==='acceptee'&&o.pickup?`<small><b>Retrait :</b> ${esc(o.pickup)}</small>`:''}${o.reason?`<small>${esc(o.reason)}</small>`:''}</div>
+    <span class="st ${esc(o.status)}">${esc(ST[o.status]||o.status)}</span>
+    ${o.status==='nouvelle'?`<button class="order ghost" type="button" data-cancel="${esc(o.id)}">Annuler</button>`:''}</li>`).join('');
+ }catch(e){}
+}
+async function post(url,body){const r=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'La demande a échoué.');return j;}
+function total(){const q=Number($('dQty').value)||0;$('dTot').textContent=fXOF.format(Math.round(q*(CUR?CUR.price:0)));}
+function say(t,err){$('notice').style.display='';$('notice').className='notice'+(err?' err':'');$('notice').textContent=t;$('notice').scrollIntoView({block:'center'});}
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-order]');if(!b)return;CUR=PRODUCTS.find(p=>p.id===b.dataset.order);if(!CUR)return;
+  const u=UNIT[CUR.unit]||CUR.unit,whole=['unite','caisse','sac'].includes(CUR.unit);
+  $('dTitle').textContent='Commander : '+CUR.name;$('dInfo').textContent=fXOF.format(CUR.price)+' / '+u+' · '+fNum.format(CUR.available)+' '+u+' disponibles';
+  $('dQtyL').textContent='Quantité ('+u+')';$('dQty').step=whole?'1':'any';$('dQty').max=CUR.available;$('dQty').value=Math.min(1,CUR.available);$('dNote').value='';$('dErr').textContent='';total();$('dlg').showModal();$('dQty').select();});
+$('dQty').addEventListener('input',total);$('dNo').addEventListener('click',()=>$('dlg').close());
+$('dForm').addEventListener('submit',async e=>{e.preventDefault();$('dErr').textContent='';$('dOk').disabled=true;
+  try{const r=await post('/api/shop/orders',{product_id:CUR.id,qty:$('dQty').value,phone:$('dPhone').value,note:$('dNote').value});$('dlg').close();await loadOrders();say('Commande '+r.reference+' envoyée. Le vendeur va vous répondre : suivez la réponse dans « Mes commandes ».');}
+  catch(x){$('dErr').textContent=x.message;}finally{$('dOk').disabled=false;}});
+$('orders').addEventListener('click',async e=>{const b=e.target.closest('[data-cancel]');if(!b||!confirm('Annuler cette commande ?'))return;b.disabled=true;
+  try{await post('/api/shop/orders/cancel',{id:b.dataset.cancel});}catch(x){say(x.message,true);}loadOrders();});
+load();loadOrders();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOrders();});
 </script>
 </body></html>

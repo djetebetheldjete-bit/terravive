@@ -99,7 +99,7 @@
     if (STOCK) {
       s.appendChild(h("h3", "", "Stock"));
       var l = h("div", "m-list");
-      [].slice.call(document.querySelectorAll(".sidebar .nav[data-view]")).filter(function (b) { return b.style.display !== "none" && ["losses", "producers", "journal"].indexOf(b.getAttribute("data-view")) >= 0; }).forEach(function (b) {
+      [].slice.call(document.querySelectorAll(".sidebar .nav[data-view]")).filter(function (b) { return b.style.display !== "none" && ["orders", "losses", "producers", "journal"].indexOf(b.getAttribute("data-view")) >= 0; }).forEach(function (b) {
         var ic = b.querySelector("svg"); var btn = h("button", "m-btn", (ic ? ic.outerHTML : "") + "<span>" + b.textContent.trim() + "</span>");
         btn.type = "button"; btn.addEventListener("click", function () { closeSheet(); b.click(); syncStock(); window.scrollTo({ top: 0, behavior: "smooth" }); }); l.appendChild(btn);
       });
