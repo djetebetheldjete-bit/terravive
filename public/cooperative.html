@@ -337,6 +337,12 @@
       });
     }
 
+    // Un cultivateur certifié, même déjà membre, peut demander à animer sa propre coopérative.
+    function becomeAnimCard(d){
+      if(d.animator) return '<div id="devenir-animateur">'+card('<h2>Vous êtes animateur</h2><div class="muted">Pour créer votre propre coopérative, quittez d\'abord celle-ci, puis touchez « Créer la coopérative ».</div>')+'</div>';
+      if(!d.certified) return '';
+      return '<div id="devenir-animateur">'+card('<h2>Devenir animateur</h2><div class="muted">Vous êtes cultivateur certifié. Si vous le souhaitez, demandez à animer votre propre coopérative. Le responsable de Terravive décide. En attendant, rien ne change pour vous.</div><div id="animReqArea" style="margin-top:12px;"></div>')+'</div>';
+    }
     function renderMembre(d){
       const c=d.coop;
       view.innerHTML = card(
@@ -345,8 +351,9 @@
         + '<div class="ok" style="margin-top:10px;">Vous êtes membre de cette coopérative. Vos itinéraires et parcelles aident l\'animateur à organiser les achats groupés et la vente commune.</div>'
         + '<div class="row" style="margin-top:14px;"><button class="btn" id="coLeave" type="button" style="border-color:#c0392b;color:#c0392b;">Quitter la coopérative</button></div>'
         + '<div class="err" id="coErr3"></div>'
-      ) + '<div id="coopTools"></div>';
-      wireLeave();
+      ) + becomeAnimCard(d) + '<div id="coopTools"></div>';
+      wireLeave(); loadAnimReq();
+      if(location.hash==="#devenir-animateur" && $("devenir-animateur")) $("devenir-animateur").scrollIntoView({block:"center"});
       if(d.tools) renderTools();
       else $("coopTools").innerHTML=card('<h2>Outils de la coopérative</h2><div class="muted">Le matériel partagé et les achats groupés s\'ouvrent quand votre coopérative a une formule active. Parlez-en à votre animateur. Votre compte planteur continue normalement.</div>');
     }
@@ -599,5 +606,12 @@
     { const bg=$("memModal"); if(bg) bg.addEventListener("click", function(e){ if(e.target===bg) closeMember(); }); }
     load();
   </script>
+<script>
+// Rappel à l'animateur : des clients de la boutique attendent une réponse.
+fetch('/api/coop/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(m=>m&&m.tools&&m.role==='animateur'?fetch('/api/stock/orders',{credentials:'same-origin'}):null).then(r=>r&&r.ok?r.json():null).then(d=>{
+  if(!d||!d.waiting)return;const a=document.createElement('a');a.href='/stock?commandes=1';a.textContent=d.waiting+(d.waiting>1?' commandes attendent':' commande attend')+' votre réponse';
+  a.style.cssText='display:block;max-width:1060px;margin:14px auto 0;padding:13px 16px;border-radius:12px;background:#E7B24A;color:#2b1f05;font-weight:800;text-decoration:none';
+  const h=document.querySelector('header');h?h.after(a):document.body.prepend(a);}).catch(()=>{});
+</script>
 </body>
 </html>

@@ -472,3 +472,31 @@ create table if not exists trv_payments (
 create index if not exists trv_payments_coop_idx on trv_payments (coop_id);
 create index if not exists trv_payments_idx on trv_payments (user_id, created_at desc);
 alter table trv_payments enable row level security;
+
+-- Commandes de la boutique : le client commande, la coopérative accepte ou refuse, paiement au retrait.
+create table if not exists trv_shop_orders (
+  id text primary key,
+  reference text not null,
+  coop_id text,                -- coopérative qui vend (null = espace Terravive)
+  seller_name text,
+  user_id text not null,       -- client
+  customer_name text,
+  phone text,
+  product_id text not null,
+  product_name text not null,
+  unit text,
+  qty numeric(14,3) not null check (qty > 0),
+  unit_price numeric(14,2) not null,
+  total numeric(14,2) not null,
+  commission numeric(14,2) not null default 0,   -- calculée, pas prélevée
+  note text,
+  status text not null default 'nouvelle' check (status in ('nouvelle','acceptee','refusee','remise','annulee')),
+  pickup text,                 -- où et quand retirer
+  reason text,                 -- motif de refus ou d'annulation
+  sale_id text,                -- vente du Stock créée à l'acceptation
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists trv_shop_orders_coop_idx on trv_shop_orders (coop_id, created_at desc);
+create index if not exists trv_shop_orders_user_idx on trv_shop_orders (user_id, created_at desc);
+alter table trv_shop_orders enable row level security;

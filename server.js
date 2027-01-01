@@ -1777,7 +1777,7 @@ async function handleCoopMe(req, res) {
   const members = await listCoopMembers(coop.id);
   let animateur = null, animateurContact = null; try { const a = members.find((x) => x.role === "animateur"); if (a) { const au = await getUserById(a.user_id); if (au) { animateur = au.name || au.email; animateurContact = { name: au.name || null, email: isPlanteurPhone(au) ? null : (au.email || null), region: au.region || null }; } } } catch (e) {}
   let tools = isAdmin(user); if (!tools) { try { tools = (await coopAccess(coop.id)).active; } catch (e) { console.error("formule :", e.message); } }
-  sendJson(res, 200, { coop: await coopPublic(coop), role: m.role, tools, membersCount: members.length, animateur, animateurContact, isAnimateur: m.role === "animateur", animator: isAnimator(user) });
+  sendJson(res, 200, { coop: await coopPublic(coop), role: m.role, tools, membersCount: members.length, animateur, animateurContact, isAnimateur: m.role === "animateur", animator: isAnimator(user), certified: !!user.certified });
 }
 async function handleCoopCreate(req, res) {
   const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour créer une coopérative." });
@@ -2094,7 +2094,8 @@ async function handleAnimRequestCreate(req, res) {
 async function handleAdminAnimRequests(req, res) {
   const u = await currentUser(req); if (!isAdmin(u)) return sendJson(res, 403, { error: "Réservé à l'administrateur." });
   const pending = await listAnimRequests("en_attente");
-  sendJson(res, 200, { requests: pending.map((r) => ({ id: r.id, name: r.name || null, email: r.email, region: r.region || null, message: r.message || null, created_at: r.created_at })) });
+  const who = await Promise.all(pending.map((r) => getUserById(r.user_id)));
+  sendJson(res, 200, { requests: pending.map((r, i) => ({ id: r.id, name: r.name || null, email: r.email, region: r.region || null, message: r.message || null, certified: !!(who[i] && who[i].certified), created_at: r.created_at })) });
 }
 async function handleAdminAnimDecide(req, res) {
   const u = await currentUser(req); if (!isAdmin(u)) return sendJson(res, 403, { error: "Réservé à l'administrateur." });
@@ -2119,7 +2120,7 @@ async function handleAdminSetAnimator(req, res) {
 function isCertifiedUser(u) { return !!u && (!!u.certified || isAnimator(u)); }
 async function handleCertRequestGet(req, res) {
   const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Non connecté." });
-  if (isCertifiedUser(user)) return sendJson(res, 200, { certified: true, request: null });
+  if (isCertifiedUser(user)) return sendJson(res, 200, { certified: true, animator: isAnimator(user), request: null });
   const r = await getCertRequestByUser(user.id);
   sendJson(res, 200, { certified: false, request: r ? { status: r.status, created_at: r.created_at } : null });
 }
@@ -4001,7 +4002,7 @@ async function stockGuard(req, res, action) {
 }
 const stkNow = () => new Date().toISOString();
 const stkId = () => crypto.randomBytes(12).toString("hex");
-const STOCK_TABLES = ["stock_products", "stock_producers", "stock_movements", "stock_harvests", "stock_sales", "stock_sale_items", "stock_payments", "stock_losses", "stock_logs"];
+const STOCK_TABLES = ["stock_products", "stock_producers", "stock_movements", "stock_harvests", "stock_sales", "stock_sale_items", "stock_payments", "stock_losses", "stock_logs", "shop_orders"];
 function stkLoad() { const s = loadStore(); for (const k of STOCK_TABLES) if (!Array.isArray(s[k])) s[k] = []; return s; }
 // Accès données unifié (datasets de taille coopérative : on lit tout et on calcule en JS).
 // Cloison entre coopératives : chaque requête du Stock porte la coopérative du compte connecté
@@ -4293,18 +4294,23 @@ async function handleStockSaleValidate(req, res) {
     sendJson(res, 200, { ok: true });
   } catch (e) { console.error("stock sale validate:", e.message); sendJson(res, 500, { error: "La validation n'a pas pu aboutir." }); }
 }
+// Si la vente était validée, on COMPENSE par des mouvements d'entrée (traçable, pas de suppression).
+async function stockCancelSale(sale, user) {
+  if (sale.status === "validee") {
+    const items = (await stkAll("stock_sale_items")).filter(i => i.sale_id === sale.id);
+    for (const i of items) await stkInsert("stock_movements", { id: stkId(), product_id: i.product_id, type: "in", qty: Number(i.qty), reason: "adjustment", ref_type: "sale_cancel", ref_id: sale.id, note: "annulation vente", created_at: stkNow(), created_by: user.email });
+  }
+  await stkUpdate("stock_sales", sale.id, { status: "annulee" });
+}
 async function handleStockSaleCancel(req, res) {
   const user = await stockGuard(req, res, "validate"); if (!user) return;
   try {
     const b = JSON.parse(await readBody(req) || "{}");
     const id = String(b.id || ""); const sale = await stkGet("stock_sales", id); if (!sale) return sendJson(res, 404, { error: "Vente introuvable." });
     if (sale.status === "annulee") return sendJson(res, 400, { error: "Cette vente est déjà annulée." });
-    // Si elle était validée, on COMPENSE par des mouvements d'entrée (traçable, pas de suppression).
-    if (sale.status === "validee") {
-      const items = (await stkAll("stock_sale_items")).filter(i => i.sale_id === id);
-      for (const i of items) await stkInsert("stock_movements", { id: stkId(), product_id: i.product_id, type: "in", qty: Number(i.qty), reason: "adjustment", ref_type: "sale_cancel", ref_id: id, note: "annulation vente", created_at: stkNow(), created_by: user.email });
-    }
-    await stkUpdate("stock_sales", id, { status: "annulee" });
+    await stockCancelSale(sale, user);
+    // Vente issue d'une commande de la boutique : le client voit aussi l'annulation.
+    try { const o = (await shopOrdersWhere("sale_id", id))[0]; if (o) await shopOrderMove(o.id, o.status, { status: "annulee" }); } catch (e) { console.warn("commande liée :", e.message); }
     await stockLog("sale_cancel", user, { sale_id: id });
     sendJson(res, 200, { ok: true });
   } catch (e) { console.error("stock sale cancel:", e.message); sendJson(res, 500, { error: "L'annulation n'a pas pu aboutir." }); }
@@ -4425,9 +4431,9 @@ async function handleStockPublicProducts(req, res) {
     sendJson(res, 200, { products: rows });
   } catch (e) { console.error("stock public:", e.message); sendJson(res, 500, { error: "Catalogue indisponible." }); }
 }
-// Commandes publiques : préparées côté base, VOLONTAIREMENT désactivées tant que non configurées.
+// Pas de commande sans compte : on commande depuis la boutique, connecté (voir handleShopOrderCreate).
 function handleStockPublicOrder(req, res) {
-  return sendJson(res, 503, { error: "Les commandes en ligne ne sont pas encore activées. Cette fonctionnalité sera ouverte après configuration (décision commerciale et moyens de paiement)." });
+  return sendJson(res, 503, { error: "Pour commander, connectez-vous et passez par la boutique." });
 }
 // Catalogue de DÉMONSTRATION de la boutique. Affiché UNIQUEMENT quand la coopérative
 // n'a encore aucun produit réellement disponible, pour que le client voie un aperçu
@@ -4443,18 +4449,143 @@ const SHOP_DEMO = [
   { name: "Gombo",     category: "Légume", unit: "kg",    price: 800,  available: 15 },
   { name: "Poivron",   category: "Légume", unit: "kg",    price: 1200, available: 12 }
 ].map(d => ({ name: d.name, category: d.category, unit: d.unit, price: d.price, image: stockDefaultImage(d.name), available: d.available, producer: null }));
-// Boutique client (utilisateur connecté) : voir les produits disponibles. Lecture seule.
+// Boutique client (utilisateur connecté) : voir les produits disponibles et les commander.
 async function handleShopProducts(req, res) {
   const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour voir la boutique." });
   try {
     const products = await stkAll("stock_products");
     const movements = await stkAll("stock_movements");
     const producers = await stkAll("stock_producers"); const pr = {}; for (const p of producers) pr[p.id] = p;
-    const rows = products.map(p => { const on = stockOnHand(movements, p.id); const prod = p.producer_id ? pr[p.producer_id] : null; return { name: p.name, category: p.category || null, unit: p.unit, price: Number(p.price || 0), image: p.image || null, available: on > 0 ? on : 0, producer: (prod && prod.consent_public) ? prod.name : null }; }).filter(r => r.available > 0).sort((a, b) => a.name.localeCompare(b.name));
+    const rows = products.map(p => { const on = stockOnHand(movements, p.id); const prod = p.producer_id ? pr[p.producer_id] : null; return { id: p.id, coop_id: p.coop_id || null, name: p.name, category: p.category || null, unit: p.unit, price: Number(p.price || 0), image: p.image || null, available: on > 0 ? on : 0, producer: (prod && prod.consent_public) ? prod.name : null }; }).filter(r => r.available > 0).sort((a, b) => a.name.localeCompare(b.name));
+    const sellers = new Map(); for (const r of rows) if (!sellers.has(r.coop_id)) sellers.set(r.coop_id, await shopSeller(r.coop_id));
+    for (const r of rows) { const v = sellers.get(r.coop_id); r.seller = v.name; r.region = v.region; r.can_order = v.open && r.price > 0; delete r.coop_id; }
     // Aucun produit réel disponible → aperçu de démonstration, clairement marqué comme exemples.
     if (rows.length === 0) return sendJson(res, 200, { products: SHOP_DEMO, demo: true, user: { name: user.name || null } });
-    sendJson(res, 200, { products: rows, demo: false, user: { name: user.name || null } });
+    sendJson(res, 200, { products: rows, demo: false, user: { name: user.name || null, phone: isPlanteurPhone(user) && !isDemoUser(user) ? String(user.email).split("@")[0] : null } });
   } catch (e) { console.error("shop:", e.message); sendJson(res, 500, { error: "Boutique indisponible pour le moment." }); }
+}
+
+// ---------- Commandes de la boutique ----------
+// Le client commande un produit ; la coopérative qui le vend accepte (le stock sort) ou refuse ; le client
+// vient chercher et paie sur place. La commission est calculée et affichée, rien n'est prélevé.
+//   nouvelle → acceptee → remise   ·   nouvelle → refusee   ·   nouvelle/acceptee → annulee
+const SHOP_COMMISSION = 0.02;
+const SHOP_MAX_OPEN = 10;   // commandes en attente par client (anti-abus)
+const SHOP_WHOLE_UNITS = ["unite", "caisse", "sac"];
+async function shopOrdersWhere(field, value) {
+  if (USE_DB) return (await sb(`/trv_shop_orders?select=*${field ? `&${field}=${value === null ? "is.null" : "eq." + encodeURIComponent(value)}` : ""}&order=created_at.desc&limit=500`)) || [];
+  return stkLoad().shop_orders.filter((o) => !field || (o[field] || null) === value).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+// Change l'état seulement si la commande est encore dans l'état attendu : un double clic ne sort pas le stock deux fois.
+async function shopOrderMove(id, from, patch) {
+  patch = Object.assign({ updated_at: stkNow() }, patch);
+  if (USE_DB) { const r = await sb(`/trv_shop_orders?id=eq.${encodeURIComponent(id)}&status=eq.${from}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) }); return !!(r && r.length); }
+  const s = stkLoad(), o = s.shop_orders.find((x) => x.id === id && x.status === from); if (!o) return false;
+  Object.assign(o, patch); saveStore(s); return true;
+}
+// Qui vend : une coopérative dont la formule est active, ou l'espace Terravive (sans coopérative).
+async function shopSeller(coopId) {
+  if (!coopId) return { name: "Terravive", region: null, open: true };
+  const coop = await getCoopById(coopId); if (!coop) return { name: null, region: null, open: false };
+  return { name: coop.name, region: coop.region || null, open: (await coopAccess(coopId)).active };
+}
+async function handleShopOrders(req, res) {
+  const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour voir vos commandes." });
+  try {
+    const rows = await shopOrdersWhere("user_id", user.id);
+    sendJson(res, 200, { orders: rows.slice(0, 50).map((o) => ({ id: o.id, reference: o.reference, product_name: o.product_name, unit: o.unit, qty: Number(o.qty), unit_price: Number(o.unit_price), total: Number(o.total), status: o.status, seller: o.seller_name, pickup: o.pickup || null, reason: o.reason || null, created_at: o.created_at })) });
+  } catch (e) { console.error("shop orders:", e.message); sendJson(res, 500, { error: "Impossible de charger vos commandes pour le moment." }); }
+}
+async function handleShopOrderCreate(req, res) {
+  const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Connectez-vous pour commander." });
+  if (isDemoUser(user)) return sendJson(res, 400, { error: "Le compte de démonstration ne peut pas commander. Créez votre compte." });
+  let b = {}; try { b = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
+  if (!rateOk("shop-order:" + user.id, 20, 60 * 60 * 1000)) return sendJson(res, 429, { error: "Trop de commandes en peu de temps. Réessayez plus tard." });
+  try {
+    const p = await STOCK_SCOPE.run({ all: true }, () => stkGet("stock_products", String(b.product_id || "")));
+    if (!p) return sendJson(res, 404, { error: "Ce produit n'est plus en vente." });
+    const qty = Math.round(stkNum(b.qty) * 1000) / 1000;
+    if (!(qty > 0)) return sendJson(res, 400, { error: "Indiquez une quantité." });
+    if (SHOP_WHOLE_UNITS.includes(p.unit) && !Number.isInteger(qty)) return sendJson(res, 400, { error: "Indiquez un nombre entier." });
+    const price = Number(p.price || 0); if (!(price > 0)) return sendJson(res, 400, { error: "Le prix de ce produit n'est pas encore fixé." });
+    const phone = normPhone(b.phone); if (phone.length < 8 || phone.length > 15) return sendJson(res, 400, { error: "Indiquez un numéro de téléphone valide : la coopérative vous appellera dessus." });
+    const onHand = stockOnHand(await STOCK_SCOPE.run({ all: true }, () => stkAll("stock_movements")), p.id);
+    if (qty > onHand) return sendJson(res, 409, { error: onHand > 0 ? `Il reste seulement ${String(onHand).replace(".", ",")} en stock.` : "Ce produit n'est plus en stock." });
+    const seller = await shopSeller(p.coop_id || null);
+    if (!seller.open) return sendJson(res, 409, { error: "Cette coopérative ne prend pas de commandes en ce moment." });
+    if ((await shopOrdersWhere("user_id", user.id)).filter((o) => o.status === "nouvelle").length >= SHOP_MAX_OPEN) return sendJson(res, 429, { error: "Vous avez déjà " + SHOP_MAX_OPEN + " commandes en attente. Attendez une réponse ou annulez-en une." });
+    const id = stkId(), total = Math.round(qty * price), now = stkNow();
+    const row = { id, reference: "C-" + now.slice(2, 10).replace(/-/g, "") + "-" + id.slice(0, 4).toUpperCase(), user_id: user.id, customer_name: String(user.name || "Client").slice(0, 120), phone, product_id: p.id, product_name: p.name, unit: p.unit, qty, unit_price: price, total, commission: Math.round(total * SHOP_COMMISSION), note: b.note ? String(b.note).trim().slice(0, 300) : null, seller_name: seller.name, status: "nouvelle", pickup: null, reason: null, sale_id: null, created_at: now, updated_at: now };
+    await STOCK_SCOPE.run({ coop: p.coop_id || null }, () => stkInsert("shop_orders", row));
+    sendJson(res, 200, { ok: true, reference: row.reference, total });
+  } catch (e) { console.error("shop order (exécutez schema.sql) :", e.message); sendJson(res, 500, { error: "La commande n'a pas pu être envoyée. Réessayez dans un moment." }); }
+}
+async function handleShopOrderCancel(req, res) {
+  const user = await currentUser(req); if (!user) return sendJson(res, 401, { error: "Non connecté." });
+  let b = {}; try { b = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
+  try {
+    const o = (await shopOrdersWhere("id", String(b.id || "")))[0];
+    if (!o || o.user_id !== user.id) return sendJson(res, 404, { error: "Commande introuvable." });
+    if (!(await shopOrderMove(o.id, "nouvelle", { status: "annulee", reason: "Annulée par le client" }))) return sendJson(res, 409, { error: "La coopérative a déjà répondu. Appelez-la pour changer la commande." });
+    sendJson(res, 200, { ok: true });
+  } catch (e) { console.error("shop order cancel:", e.message); sendJson(res, 500, { error: "L'annulation n'a pas pu aboutir." }); }
+}
+// Côté vendeur (page Stock) : les commandes de SA coopérative seulement.
+async function handleStockOrders(req, res) {
+  const user = await stockGuard(req, res, "read"); if (!user) return;
+  try {
+    const rows = await shopOrdersWhere("coop_id", stkScope().coop), role = stockRole(user);
+    const out = { orders: rows.map((o) => ({ ...o, user_id: undefined, phone: role === "lecteur" ? null : o.phone, qty: Number(o.qty), unit_price: Number(o.unit_price), total: Number(o.total), commission: Number(o.commission) })), waiting: rows.filter((o) => o.status === "nouvelle").length, commission_rate: SHOP_COMMISSION, role };
+    if (role === "admin") { const done = (await shopOrdersWhere()).filter((o) => o.status === "remise"); out.platform = { orders: done.length, total: done.reduce((n, o) => n + Number(o.total), 0), commission: done.reduce((n, o) => n + Number(o.commission), 0) }; }
+    sendJson(res, 200, out);
+  } catch (e) { console.error("stock orders (exécutez schema.sql) :", e.message); sendJson(res, 500, { error: "Impossible de charger les commandes pour le moment." }); }
+}
+// Accepter : on crée la vente et on sort le stock. En cas d'échec, tout est annulé et la commande reste en attente.
+async function shopOrderAccept(o, user, pickup) {
+  if (!(await shopOrderMove(o.id, "nouvelle", { status: "acceptee", pickup }))) return { error: "Cette commande a déjà reçu une réponse.", status: 409 };
+  const id = stkId(); let why = "La commande n'a pas pu être acceptée. Réessayez.", status = 500;
+  try {
+    await stkInsert("stock_sales", { id, reference: "V-" + stkNow().slice(2, 10).replace(/-/g, "") + "-" + id.slice(0, 6).toUpperCase(), customer_name: o.customer_name, status: "brouillon", total: Number(o.total), paid: 0, sold_at: stkNow().slice(0, 10), created_at: stkNow(), validated_at: null, created_by: user.email });
+    await stkInsert("stock_sale_items", { id: stkId(), sale_id: id, product_id: o.product_id, qty: Number(o.qty), unit_price: Number(o.unit_price), subtotal: Number(o.total) });
+    const r = await stockValidateSale(id, user.email);
+    if (r.ok) { await shopOrderMove(o.id, "acceptee", { sale_id: id }); return { ok: true }; }
+    why = r.error || why; status = 409;
+  } catch (e) { console.error("shop order accept:", e.message); }
+  try { const sale = await stkGet("stock_sales", id); if (sale) await stockCancelSale(sale, user); } catch (e) { console.error("shop order rollback:", e.message); }
+  await shopOrderMove(o.id, "acceptee", { status: "nouvelle", pickup: null, sale_id: null });
+  return { error: why, status };
+}
+async function handleStockOrderDecide(req, res) {
+  const user = await stockGuard(req, res, "validate"); if (!user) return;
+  let b = {}; try { b = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { error: "Requête invalide." }); }
+  try {
+    const o = await stkGet("shop_orders", String(b.id || "")); if (!o) return sendJson(res, 404, { error: "Commande introuvable." });
+    const text = String(b.message || "").trim().slice(0, 300); let r = { ok: true };
+    const late = { error: "Cette commande a déjà changé d'état. Actualisez la page.", status: 409 };
+    if (b.action === "accepter") {
+      if (!text) return sendJson(res, 400, { error: "Dites au client où et quand venir chercher sa commande." });
+      r = await shopOrderAccept(o, user, text);
+    } else if (b.action === "refuser") {
+      if (!(await shopOrderMove(o.id, "nouvelle", { status: "refusee", reason: text || null }))) r = late;
+    } else if (b.action === "remettre") {
+      // Remise et payée : on enregistre le paiement de ce qui reste dû.
+      if (!(await shopOrderMove(o.id, "acceptee", { status: "remise" }))) r = late;
+      else {
+        const sale = o.sale_id ? await stkGet("stock_sales", o.sale_id) : null, due = sale ? Number(sale.total) - Number(sale.paid || 0) : 0;
+        if (due > 0) {
+          await stkInsert("stock_payments", { id: stkId(), sale_id: sale.id, amount: due, method: STOCK_PAY_METHODS.includes(b.method) ? b.method : "especes", reference: o.reference, paid_at: stkNow().slice(0, 10), created_at: stkNow(), created_by: user.email });
+          await stkUpdate("stock_sales", sale.id, { paid: Number(sale.total) });
+        }
+      }
+    } else if (b.action === "annuler") {
+      const sale = o.status === "acceptee" && o.sale_id ? await stkGet("stock_sales", o.sale_id) : null;
+      if (!(await shopOrderMove(o.id, "acceptee", { status: "annulee", reason: text || null }))) r = late;
+      else if (sale && sale.status !== "annulee") await stockCancelSale(sale, user);
+    } else return sendJson(res, 400, { error: "Action inconnue." });
+    if (r.error) return sendJson(res, r.status, { error: r.error });
+    await stockLog("order_" + b.action, user, { order_id: o.id, reference: o.reference });
+    sendJson(res, 200, { ok: true });
+  } catch (e) { console.error("stock order decide:", e.message); sendJson(res, 500, { error: "L'action n'a pas pu aboutir. Actualisez la page pour voir où en est la commande." }); }
 }
 
 // ---------- Garde d'accès « client » (contrôle côté SERVEUR) ----------
@@ -4482,7 +4613,7 @@ function clientApiAllowed(url) {
   if (url === "/api/health") return true;
   if (url.startsWith("/api/auth/")) return true;      // s'identifier / se déconnecter / /me
   if (url === "/api/tarifs") return true;              // prix affichés sur la page d'accueil
-  if (url === "/api/shop/products") return true;       // produits de la boutique
+  if (url.startsWith("/api/shop/")) return true;       // boutique : produits et ses propres commandes
   if (url.startsWith("/api/stock/public/")) return true; // catalogue public (déjà protégé à part)
   return false;
 }
@@ -4587,6 +4718,8 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/stock/payments") return handleStockPaymentCreate(req, res);
   if (req.method === "GET" && url === "/api/stock/export.csv") return handleStockExport(req, res);
   if (req.method === "GET" && url === "/api/stock/logs") return handleStockLogs(req, res);
+  if (req.method === "GET" && url === "/api/stock/orders") return handleStockOrders(req, res);
+  if (req.method === "POST" && url === "/api/stock/orders/decide") return handleStockOrderDecide(req, res);
   if (req.method === "GET" && url === "/api/stock/public/products") return STOCK_SCOPE.run({ all: true }, () => handleStockPublicProducts(req, res));
   if (req.method === "POST" && url === "/api/stock/public/orders") return handleStockPublicOrder(req, res);
   if (req.method === "POST" && url === "/api/auth/register") return handleRegister(req, res);
@@ -4685,6 +4818,9 @@ async function routeRequest(req, res) {
   if (req.method === "POST" && url === "/api/certify/request") return handleCertRequestCreate(req, res);
   if (req.method === "GET" && url === "/api/admin/certify-requests") return handleAdminCertRequests(req, res);
   if (req.method === "POST" && url === "/api/admin/certify-requests/decide") return handleAdminCertDecide(req, res);
+  if (req.method === "GET" && url === "/api/shop/orders") return handleShopOrders(req, res);
+  if (req.method === "POST" && url === "/api/shop/orders") return handleShopOrderCreate(req, res);
+  if (req.method === "POST" && url === "/api/shop/orders/cancel") return handleShopOrderCancel(req, res);
   if (req.method === "GET" && url === "/api/shop/products") return STOCK_SCOPE.run({ all: true }, () => handleShopProducts(req, res));
   if (req.method === "GET" && url === "/api/quality/overview") return handleQualityOverview(req, res);
   if (req.method === "GET" && url === "/api/quality/audit") return handleQualityAuditGet(req, res);

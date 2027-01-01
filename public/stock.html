@@ -93,6 +93,9 @@ input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9p
 .tot{display:flex;justify-content:space-between;font:600 18px "Fraunces",Georgia,serif;color:var(--deep);border-top:2px solid var(--line);padding-top:10px;margin-top:8px}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:210px minmax(0,1fr)}.dash2{grid-template-columns:1fr}}
 @media(max-width:700px){.layout{display:block}.sidebar{flex-direction:row;flex-wrap:wrap;padding:12px}.brand{padding:0;margin-right:auto}.sidebar-foot{display:none}.nav{width:auto;font-size:12px;padding:9px 10px}.main{padding:18px 14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.row2{grid-template-columns:1fr}.sale-line{grid-template-columns:1fr 1fr;gap:6px}}
+.navcount{margin-left:auto;background:#E7B24A;color:#2b1f05;border-radius:999px;min-width:20px;padding:1px 6px;font-size:12px;font-weight:800;text-align:center}.navcount[hidden]{display:none}
+body .modal-bg{z-index:10050}
+.ord{margin-bottom:12px}.ord h3{margin:0 0 2px}.ord .row{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0}.ord .toolbar{margin:10px 0 0}
 </style>
 <link rel="stylesheet" href="/mobile.css">
 <link rel="stylesheet" href="/anims.css">
@@ -112,6 +115,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9p
  <button class="nav" data-view="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg> Produits & stock</button>
  <button class="nav" data-view="harvests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c0-6 3-11 8-13-1 7-4 11-8 13z"/><path d="M12 20C8 16 5 11 4 5c5 2 8 7 8 13z"/></svg> Récoltes</button>
  <button class="nav" data-view="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l4 4v16H6z"/><path d="M9 11h6M9 15h6M9 7h3"/></svg> Ventes & paiements</button>
+ <button class="nav" data-view="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h2l2 12h10l2-8H7"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg> Commandes<span class="navcount" id="ordCount" hidden></span></button>
  <button class="nav" data-view="losses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> Pertes & qualité</button>
  <button class="nav" data-view="producers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.5M21 20c0-2.4-1.8-4.2-4-4.8"/></svg> Producteurs</button>
  <button class="nav" id="navJournal" data-view="journal" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg> Journal</button>
@@ -160,6 +164,12 @@ input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9p
   <div class="toolbar"><button class="btn small primary perm-sale" id="addSale" type="button">+ Nouvelle vente</button><button class="btn small perm-export" id="expSales" type="button">Exporter CSV</button></div>
   <div id="saleDetail"></div>
   <section class="card" id="salesList"><div class="table-wrap"><table><thead><tr><th>Référence</th><th>Date</th><th>Client</th><th>Statut</th><th>Total</th><th>Reste</th><th>Action</th></tr></thead><tbody id="salesBody"><tr><td colspan="7" class="empty">Chargement…</td></tr></tbody></table></div></section>
+ </section>
+
+ <!-- Commandes de la boutique -->
+ <section class="view" id="view-orders">
+  <p class="muted" id="ordInfo" style="margin:0 0 12px"></p>
+  <div id="ordersBody"><div class="empty">Chargement…</div></div>
  </section>
 
  <!-- Pertes -->
@@ -226,7 +236,7 @@ function saleBadge(s){const l={brouillon:'Brouillon',validee:'Validée',annulee:
 
 // ---- Navigation ----
 let VIEW='dash';
-const TITLES={dash:'Tableau de bord',products:'Produits & stock',harvests:'Récoltes',sales:'Ventes & paiements',losses:'Pertes & qualité',producers:'Producteurs',journal:'Journal'};
+const TITLES={dash:'Tableau de bord',products:'Produits & stock',harvests:'Récoltes',sales:'Ventes & paiements',orders:'Commandes de la boutique',losses:'Pertes & qualité',producers:'Producteurs',journal:'Journal'};
 function setView(v){VIEW=v;document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));$('viewTitle').textContent=TITLES[v]||'';$('saleDetail').innerHTML='';loadView(v);}
 document.querySelectorAll('.nav[data-view]').forEach(n=>n.addEventListener('click',()=>setView(n.dataset.view)));
 
@@ -235,7 +245,7 @@ async function boot(){
  try{const d=await api('/api/stock/overview');ROLE=d.role;$('roleTag').textContent='Rôle : '+(ROLE||'—');
   document.querySelectorAll('[class*="perm-"]').forEach(el=>{const m=(el.className.match(/perm-(\w+)/)||[])[1];if(m)el.style.display=can(m)?'':'none';});
   $('navJournal').style.display=can('logs')?'':'none';
-  renderDash(d);notice('Données réelles chargées. '+(d.public_enabled?'Vitrine publique activée.':'Vitrine publique désactivée.'),'ok');
+  api('/api/stock/orders').then(o=>{setOrdCount(o.waiting);if(new URLSearchParams(location.search).has('commandes'))setView('orders');else if(o.waiting)notice(o.waiting+' commande(s) de la boutique attendent votre réponse : ouvrez « Commandes ».','');}).catch(()=>{});renderDash(d);notice('Données réelles chargées. '+(d.public_enabled?'Vitrine publique activée.':'Vitrine publique désactivée.'),'ok');
  }catch(e){
   if(e.status===401)notice('Connectez-vous à Terravive, puis rechargez cette page.','err');
   else if(e.status===403)notice("Accès refusé : votre compte n'a pas de rôle Stock. Vérifiez STOCK_ADMINS / STOCK_OPERATORS / STOCK_VIEWERS (ou ADMIN_EMAILS) sur Render.",'err');
@@ -249,6 +259,7 @@ async function loadView(v){
   else if(v==='products')await loadProducts();
   else if(v==='harvests')await loadHarvests();
   else if(v==='sales')await loadSales();
+  else if(v==='orders')await loadOrders();
   else if(v==='losses')await loadLosses();
   else if(v==='producers')await loadProducers();
   else if(v==='journal')await loadJournal();
@@ -309,6 +320,23 @@ async function loadProducers(){const d=await api('/api/stock/producers');PRODUCE
 async function loadJournal(){const d=await api('/api/stock/logs');
  $('journalBody').innerHTML=d.logs.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Action</th><th>Utilisateur</th><th>Référence</th></tr></thead><tbody>'+d.logs.map(l=>`<tr><td>${datetime(l.created_at)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.actor||'—')}</td><td class="small muted">${esc(JSON.stringify(l.ref||{}))}</td></tr>`).join('')+'</tbody></table></div>':'<div class="empty">Journal vide.</div>';
 }
+// ---- Commandes de la boutique ----
+const ORD_LABEL={nouvelle:['Nouvelle','bas'],acceptee:['Acceptée, à remettre','ok'],remise:['Remise et payée','validee'],refusee:['Refusée','annulee'],annulee:['Annulée','annulee']};
+function setOrdCount(n){const c=$('ordCount');c.textContent=n||'';c.hidden=!n;}
+async function loadOrders(){const d=await api('/api/stock/orders');setOrdCount(d.waiting);const act=can('validate');
+ $('ordInfo').textContent='Acceptez pour sortir le produit du stock. Le client paie quand il vient chercher.'+(d.platform?` Toutes coopératives : ${d.platform.orders} commande(s) remise(s), ${money(d.platform.total)}, commission calculée ${money(d.platform.commission)}.`:'');
+ $('ordersBody').innerHTML=d.orders.length?d.orders.map(o=>{const l=ORD_LABEL[o.status]||[o.status,''];return `<section class="card ord"><div class="section-head"><div><h3>${esc(o.product_name)}, ${qty(o.qty)} ${esc(UNIT_LABEL[o.unit]||o.unit)}</h3><div class="muted small">${esc(o.reference)} · ${datetime(o.created_at)}</div></div><span class="badge ${l[1]}">${esc(l[0])}</span></div>
+  <div class="row"><span><b>${esc(o.customer_name||'Client')}</b>${o.phone?` · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>`:''}</span><span>Total : <b>${money(o.total)}</b></span><span class="muted">Commission Terravive ${Math.round(d.commission_rate*100)} % : ${money(o.commission)} (calculée, pas prélevée)</span></div>
+  ${o.note?`<div class="small">Message du client : ${esc(o.note)}</div>`:''}${o.pickup?`<div class="small">Retrait : ${esc(o.pickup)}</div>`:''}${o.reason?`<div class="small">Motif : ${esc(o.reason)}</div>`:''}
+  ${act&&o.status==='nouvelle'?`<div class="toolbar"><button class="btn small primary" type="button" data-act="accepter" data-id="${esc(o.id)}">Accepter</button><button class="btn small danger" type="button" data-act="refuser" data-id="${esc(o.id)}">Refuser</button></div>`:''}
+  ${act&&o.status==='acceptee'?`<div class="toolbar"><button class="btn small primary" type="button" data-act="remettre" data-id="${esc(o.id)}">Remise et payée</button><button class="btn small danger" type="button" data-act="annuler" data-id="${esc(o.id)}">Annuler</button></div>`:''}</section>`;}).join(''):'<section class="card"><div class="empty">Aucune commande pour le moment.</div></section>';
+}
+$('ordersBody').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+ const T={accepter:['Accepter la commande','Où et quand le client vient chercher *','Exemple : au magasin de la coopérative, samedi à 9 h','Accepter'],refuser:['Refuser la commande','Motif pour le client (facultatif)','Exemple : produit déjà réservé','Refuser'],annuler:['Annuler la commande','Motif pour le client (facultatif)','Le produit revient en stock','Annuler la commande'],remettre:['Remise et payée','','','Confirmer']}[a];
+ modal(`<h3>${T[0]}</h3>${a==='remettre'?`<p>Confirmez seulement si le client a pris le produit et payé.</p><div class="field"><label for="oMethod">Moyen de paiement</label><select id="oMethod"><option value="especes">Espèces</option><option value="mobile_money">Mobile Money</option><option value="virement">Virement</option></select></div>`:`<div class="field"><label for="oMsg">${T[1]}</label><input id="oMsg" maxlength="300" placeholder="${T[2]}"></div>`}
+  <div id="oErr" class="small" role="alert" style="color:var(--bad);font-weight:700"></div><div class="toolbar" style="justify-content:flex-end"><button class="btn small ghost" onclick="closeModal()" type="button">Fermer</button><button class="btn small primary" id="oOk" type="button">${T[3]}</button></div>`);
+ $('oOk').addEventListener('click',async()=>{$('oOk').disabled=true;try{await api('/api/stock/orders/decide',{method:'POST',body:JSON.stringify({id:b.dataset.id,action:a,message:$('oMsg')?$('oMsg').value:'',method:$('oMethod')?$('oMethod').value:''})});closeModal();notice('Commande mise à jour.','ok');loadOrders();}catch(x){$('oErr').textContent=x.message;$('oOk').disabled=false;}});
+});
 // ---- Ventes ----
 async function loadSales(){const d=await api('/api/stock/sales');
  $('salesBody').innerHTML=d.sales.length?d.sales.map(s=>`<tr><td><strong>${esc(s.reference)}</strong></td><td>${date(s.sold_at||s.created_at)}</td><td>${esc(s.customer_name||'—')}</td><td>${saleBadge(s.status)}</td><td>${money(s.total)}</td><td>${money(s.remaining)}</td><td><button class="btn small openSale" data-id="${esc(s.id)}" type="button">Ouvrir</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Aucune vente. Cliquez « Nouvelle vente ».</td></tr>';

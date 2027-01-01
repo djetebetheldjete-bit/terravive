@@ -1992,7 +1992,7 @@ html.simple .adv{display:none!important}
       }
     }
     // Cultivateur (ni admin, ni animateur, ni déjà certifié, ni compte client) : proposer la certification.
-    if(me && !me.isAdmin && !me.animator && !me.certified && me.profile!=="client"){ try{ initCertRequest(); }catch(e){} }
+    if(me && !me.isAdmin && !me.animator && me.profile!=="client"){ try{ initCertRequest(); }catch(e){} }
     // Onglet Stock : administrateur, animateurs, ET cultivateurs certifiés (qui gèrent leur stock).
     if(me && (me.isAdmin || me.animator || me.certified)){
       const menu=document.querySelector('.side .menu');
@@ -2081,7 +2081,7 @@ html.simple .adv{display:none!important}
     const st=$("certStatus"), btn=$("certAsk");
     try{
       const r=await fetch("/api/certify/request"); const d=await r.json();
-      if(d.certified){ st.textContent="Vous êtes certifié : l'onglet « Stock » est accessible."; st.style.color="var(--good)"; btn.style.display="none"; return; }
+      if(d.certified){ st.textContent="Vous êtes certifié : l'onglet « Stock » est accessible."; st.style.color="var(--good)"; if(!d.animator) st.insertAdjacentHTML("beforeend",' Vous voulez animer votre propre coopérative ? <a href="/cooperative#devenir-animateur" style="font-weight:700;color:var(--leaf);">Demander à devenir animateur</a>'); btn.style.display="none"; return; }
       if(d.request && d.request.status==="en_attente"){ st.textContent="Demande en attente de validation par l'administrateur."; btn.style.display="none"; return; }
       if(d.request && d.request.status==="refusée"){ st.textContent="Votre précédente demande a été refusée. Vous pouvez en soumettre une nouvelle."; }
       else { st.textContent="Vous n'êtes pas encore certifié."; }
@@ -2102,7 +2102,7 @@ html.simple .adv{display:none!important}
       box.innerHTML='<div style="font-weight:700;color:var(--sun);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px;">Demandes en attente ('+reqs.length+')</div>'
         + reqs.map(function(q){ const when=q.created_at?new Date(q.created_at).toLocaleDateString("fr-FR"):"";
           return '<div style="border:1px solid var(--sun);border-radius:10px;padding:9px 11px;margin-bottom:7px;background:color-mix(in srgb,var(--sun) 8%,var(--surface));">'
-            +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:150px;"><b>'+esc(q.name||q.email)+'</b> <span class="muted" style="font-size:.82rem;">'+esc(q.email)+(q.region?(" · "+esc(q.region)):"")+' · '+esc(when)+'</span></span>'
+            +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span style="flex:1;min-width:150px;"><b>'+esc(q.name||q.email)+'</b> <span class="muted" style="font-size:.82rem;">'+(q.certified?'Cultivateur certifié · ':'')+esc(q.email)+(q.region?(" · "+esc(q.region)):"")+' · '+esc(when)+'</span></span>'
             +'<button class="btn primary" type="button" data-areq="'+esc(q.id)+'|1" style="padding:5px 11px;">Approuver</button>'
             +'<button class="btn" type="button" data-areq="'+esc(q.id)+'|0" style="padding:5px 11px;border-color:#c0392b;color:#c0392b;">Refuser</button></div>'
             +(q.message?('<div class="muted" style="font-size:.86rem;margin-top:5px;">'+esc(q.message)+'</div>'):'')
